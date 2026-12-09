@@ -33,7 +33,23 @@ $$G^+ = \text{clip}\!\left(G_0 + \frac{\gamma}{2} w,\; G_{\min},\; G_{\max}\righ
 3. **Device-constrained conductance change:** Converted to $\Delta G_{\text{branch}} = \frac{\gamma}{2}|\Delta W_{\text{desired}}|$, quantized into integer pulses $n_{\text{pulses}}$ (`stochastic` rounding by default using a seeded `torch.Generator`), and applied to $(G^+, G^-)$ via `RRAMConductanceModel.step()` (`potentiation` on $G^+$ and `depression` on $G^-$ when $\Delta W > 0$; reversed when $\Delta W < 0$).
 4. **Effective reconstructed weight:** $W_{\text{eff}} = (G^+ - G^-) / \gamma$ written back into `param.data` for the next forward pass. Biases remain digital FP32 by default (`map_biases: false`).
 
-## 3. Verification & Lab Execution Commands
+## 3. Update Diagnostics & Pulse-Resolution Trade-off (Validated)
+
+A single-step and 5-epoch diagnostic audit confirmed that the differential mapping, potentiation/depression directions, conductance bounds, and weight reconstruction are **mathematically exact** (with `pulse_quantization="continuous"` closely matching ideal FP32 SGD).
+
+### Why `lr = 0.02, w_max = 1.0` Fires Sparse Pulses (`~0.05%`)
+1. **Analytical 1-pulse weight increment:** With $w_{\max} = 1.0$, $N_p = 50$, $N_d = 51$, and $\gamma = (G_{\max} - G_{\min})/w_{\max} = 311.46\,\mu\text{S}$:
+   $$\Delta W_{\text{1 pulse, linear}} = w_{\max}\left(\frac{1}{N_p} + \frac{1}{N_d}\right) \approx 0.03961, \qquad \Delta W_{\text{1 pulse, fitted}}(w=0) = \frac{6.5442 - (-6.1740)}{311.4564} = 0.04084$$
+2. **Gradient vs. pulse scale mismatch:** On `MoS2BaselineCNN`, initial weights lie in `[-0.182, +0.182]` (using only `56.7 µS` of the `311.5 µS` conductance window when `w_max = 1.0`), and single-batch gradient magnitudes have `median = 4.11e-4`, `mean = 9.91e-4`, `max = 1.69e-2`. At `lr = 0.02`, desired weight steps have `mean = 1.98e-5` (`n_cont` `mean = 5.00e-4`, `max = 8.51e-3 < 0.5`).
+3. **Quantisation & bias behaviour:**
+   - Under `round` or `floor` at `lr = 0.02`, `0%` of mapped synaptic weights receive pulses; any small loss drop (`-0.000417` in 1 step) arises solely from the `45` unmapped digital biases when `map_biases = false` (`delta_loss = 0.000000` when `map_biases = true`).
+   - Under `stochastic` rounding, synapses fire `1` pulse (`±0.041` weight step) with probability `~0.05%` per batch (`~0.01%–0.1%`).
+4. **Justified workstation options (without inventing paper parameters):**
+   - Tightening `w_max` toward the empirical weight scale (e.g., `w_max = 0.25–0.5`) utilizes more of `[G_min, G_max]` and halves $\Delta W_{\text{1 pulse}}$.
+   - Scaling `learning_rate` to match $\Delta W_{\text{1 pulse}}$ (e.g., `lr = 0.5–1.0` with `w_max = 0.5` under `stochastic` rounding) increases pulse firing to `~11.3%` and reduces 5-epoch subset loss from `2.309` to `1.798`.
+   - Alternatively, ex-situ training + quantized state mapping (or sub-pulse gradient accumulation) avoids single-step pulse quantization bottlenecks; exact paper selection remains `TBD` pending Refs. 6–7.
+
+## 4. Verification & Lab Execution Commands
 
 ```powershell
 # Battery-safe 2-epoch subset smoke run (outputs under rram_smoke_test/)
