@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–5 complete** (base utilities, MNIST IDX pipeline, configurable CNN, baseline FP32 training/evaluation, and experimental MoS₂ RRAM data/numerical conductance modelling). Device-constrained CNN training and nonideality/flake-size studies are scheduled for Modules 6–8.
+> **Status:** **Modules 1–6 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/numerical model, and RRAM-constrained CNN training). Nonidealities and flake-size studies are scheduled for Modules 7–8.
 
 ## Project Stages
 
@@ -105,6 +105,18 @@ See [`src/device/README.md`](src/device/README.md), [`data/device_characteristic
 ```powershell
 # Run curve fitting & comparison plotting on digitised Fig. 4e (0.48 um) data
 .\.venv\Scripts\python.exe -m src.device.analyze
+```
+
+## Module 6 Usage & Verification
+
+See [`experiments/rram/README.md`](experiments/rram/README.md) and [`configs/rram_train.yaml`](configs/rram_train.yaml) for the Supplementary Information audit, differential weight-to-conductance mapping, and pulse-based RRAM CNN training pipeline.
+
+```powershell
+# Battery-safe 2-epoch subset smoke run (outputs under rram_smoke_test/)
+.\.venv\Scripts\python.exe -m experiments.rram.run_rram --smoke
+
+# Full 100-epoch RRAM-constrained run (run on lab workstation)
+.\.venv\Scripts\python.exe -m experiments.rram.run_rram --run-name rram_0.48um_full
 ```
 
 ### Run Unit Tests

@@ -158,12 +158,19 @@ class RRAMConductanceModel:
         Returns:
             Updated conductance of the same container type, clipped to ``[g_min, g_max]``.
         """
-        if num_pulses < 0.0:
-            raise ValueError(f"num_pulses must be >= 0, got {num_pulses}.")
+        if isinstance(num_pulses, torch.Tensor):
+            if bool(torch.any(num_pulses < 0.0)):
+                raise ValueError("num_pulses tensor must contain only values >= 0.")
+        elif isinstance(num_pulses, np.ndarray):
+            if bool(np.any(num_pulses < 0.0)):
+                raise ValueError("num_pulses array must contain only values >= 0.")
+        else:
+            if num_pulses < 0.0:
+                raise ValueError(f"num_pulses must be >= 0, got {num_pulses}.")
+            if num_pulses == 0.0:
+                return _clip_bounds(conductance, self.config.g_min, self.config.g_max)
 
         g_cur = _clip_bounds(conductance, self.config.g_min, self.config.g_max)
-        if num_pulses == 0.0:
-            return g_cur
 
         key = direction.strip().lower()
         if key in ("potentiation", "p"):

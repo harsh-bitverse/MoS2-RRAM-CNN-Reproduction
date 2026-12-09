@@ -28,11 +28,16 @@ from src.device.fitting import (
     fit_nonlinear_pd,
     plot_experimental_vs_fitted,
 )
+from src.device.weight_mapping import (
+    DifferentialWeightMapper,
+    WeightMappingConfig,
+)
 
 __all__ = [
     "ALLOWED_EXPERIMENTAL_STATUSES",
     "DEFAULT_DEVICE_DATA_DIR",
     "DEFAULT_FIG4E_CSV",
+    "DifferentialWeightMapper",
     "ExperimentalCurveDataset",
     "ExperimentalPulseRecord",
     "LinearBranchFit",
@@ -42,6 +47,7 @@ __all__ = [
     "RRAMConductanceModel",
     "SUPPORTED_DIRECTIONS",
     "SUPPORTED_FLAKE_SIZES_UM",
+    "WeightMappingConfig",
     "analyze_experimental_dataset",
     "compute_asymmetry",
     "compute_r2",

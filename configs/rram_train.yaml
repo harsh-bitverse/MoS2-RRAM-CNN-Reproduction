@@ -1,0 +1,52 @@
+# RRAM-Constrained CNN Training Configuration (Module 6).
+#
+# Integrates:
+#   - configs/base.yaml (paths, seed, device, logging)
+#   - configs/mnist.yaml (MNIST IDX dataset & preprocessing)
+#   - configs/model_cnn.yaml (1-Conv + 2-FC CNN architecture)
+#   - configs/device_mos2.yaml (fitted 0.48 um MoS2 RRAM parameters from Fig. 4e)
+#
+# Paper & Supplementary Note II traceability:
+#   - Main paper reports 98.02% accuracy over 100 epochs (0.48 um flake).
+#   - SI Note II (p. 22) specifies 16 discrete conductance states for CNN
+#     simulation (while Fig. S22 uses 9 states for 20-device variability plots).
+#   - Exact floating-point weight-mapping equations and pulse update algorithm
+#     are referenced to external papers (Refs. 6-7) and are NOT printed in SI;
+#     hence the differential mapping & pulse-quantized update below are
+#     PROVISIONAL modelling choices.
+
+experiment:
+  name: rram_cnn_0_48um
+  run_name: rram_0.48um_full
+  mode: full
+
+rram_mapping:
+  # Provisional differential-pair signed weight representation: W = (G+ - G-) / gamma
+  mapping_mode: differential_symmetric
+  w_max: 1.0
+  # SI Note II reports 16 discrete conductance states for CNN simulation (null = continuous)
+  num_states: 16
+
+rram_update:
+  # Provisional pulse-update hyperparameters (not specified in SI Note II)
+  learning_rate: 0.02
+  pulse_quantization: stochastic
+  max_pulses_per_step: 20
+  quantize_conductance_states: false
+  map_biases: false
+
+training:
+  epochs: 100
+  loss_function: cross_entropy
+  selection_metric: val_accuracy
+
+  # Optional subset/batch caps for lightweight smoke validation
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+evaluation:
+  num_prediction_samples: 16
