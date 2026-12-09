@@ -1,0 +1,45 @@
+# MoS2 RRAM Device Configuration (Module 5).
+#
+# Experimental provenance:
+#   - Source: Tang et al., Nature Communications 13, 3037 (2022)
+#     DOI: 10.1038/s41467-022-30519-w
+#   - Flake size 0.48 um: Potentiation/Depression curve digitised from Fig. 4e.
+#     Note: Fig. 4e plots Current (uA) vs Pulse number; conductance_uS uses
+#     provisional read_voltage_V = 0.1 V inferred from Fig. 4c P-D text.
+#   - Flake sizes 1.20 um and 2.40 um: P/D pulse curves are NOT available in
+#     the primary paper or Supplementary Information (only DC I-V and 0.6 V
+#     HRS/LRS distributions exist in Fig. 3 / Fig. S12 / Fig. S24).
+
+device:
+  flake_size_um: 0.48
+  experimental_csv: data/device_characteristics/fig4e_mos2_0.48um_pd.csv
+  read_voltage_V_provisional: 0.1
+
+  # Pulse programming conditions reported in main paper (for 0.48 um Fig. 4e)
+  potentiation_voltage_range_V: [1.015, 1.75]
+  potentiation_step_V: 0.015
+  potentiation_pulse_width_ns: 100.0
+  depression_voltage_range_V: [-1.50, -2.25]
+  depression_step_V: -0.015
+  depression_pulse_width_ns: 500.0
+
+  # Fitted model outputs (parameter_origin: fitted, NOT directly measured)
+  fitted_model_0_48um:
+    parameter_origin: fitted
+    g_min_uS: 13.8783
+    g_max_uS: 325.3347
+    alpha_p: -0.7216
+    alpha_d: 0.4280
+    num_potentiation_pulses: 50
+    num_depression_pulses: 51
+
+flake_availability:
+  "0.48":
+    pd_curve_available: true
+    csv: data/device_characteristics/fig4e_mos2_0.48um_pd.csv
+  "1.20":
+    pd_curve_available: false
+    status: pending_experimental_data_unavailable_in_paper_si
+  "2.40":
+    pd_curve_available: false
+    status: pending_experimental_data_unavailable_in_paper_si

@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–4 complete** (base utilities, PyTorch MNIST IDX pipeline, configurable baseline CNN architecture, and baseline FP32 training/checkpointing/evaluation pipeline). RRAM device modelling and device-constrained CNN training are scheduled for subsequent modules.
+> **Status:** **Modules 1–5 complete** (base utilities, MNIST IDX pipeline, configurable CNN, baseline FP32 training/evaluation, and experimental MoS₂ RRAM data/numerical conductance modelling). Device-constrained CNN training and nonideality/flake-size studies are scheduled for Modules 6–8.
 
 ## Project Stages
 
@@ -96,6 +96,15 @@ See [`experiments/baseline/README.md`](experiments/baseline/README.md) and [`con
 
 # Full 100-epoch baseline experiment (run on lab workstation)
 .\.venv\Scripts\python.exe -m experiments.baseline.run_baseline --run-name baseline_full
+```
+
+## Module 5 Usage & Verification
+
+See [`src/device/README.md`](src/device/README.md), [`data/device_characteristics/README.md`](data/device_characteristics/README.md), and [`configs/device_mos2.yaml`](configs/device_mos2.yaml) for the digitised Figure 4e dataset, numerical conductance model, and fitting diagnostics.
+
+```powershell
+# Run curve fitting & comparison plotting on digitised Fig. 4e (0.48 um) data
+.\.venv\Scripts\python.exe -m src.device.analyze
 ```
 
 ### Run Unit Tests
