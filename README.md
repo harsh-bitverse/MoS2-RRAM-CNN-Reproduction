@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** Initial repository scaffolding only. Models, training pipelines, device models, and datasets have not been implemented or downloaded yet.
+> **Status:** **Module 1 complete** (core configuration, reproducible seeding, CUDA/CPU device selection, logging utilities, and MNIST raw download/extraction/IDX inspection scripts). CNN models, training pipelines, and RRAM device simulations are scheduled for subsequent modules.
 
 ## Project Stages
 
@@ -48,15 +48,40 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 
 *(If PowerShell script execution is restricted, you can invoke the interpreter directly via `.\.venv\Scripts\python.exe` without changing system execution policies.)*
 
+## Module 1 Usage & Verification
+
+### MNIST Raw Download, Extraction, and IDX Inspection
+```powershell
+# Download raw .gz archives into data/mnist/raw/ (skips existing files)
+.\.venv\Scripts\python.exe -m src.data.download_mnist
+
+# Extract .gz archives into IDX format under data/mnist/idx/ (skips existing files)
+.\.venv\Scripts\python.exe -m src.data.extract_mnist
+
+# Inspect extracted IDX headers and a sample digit (--no-show skips GUI display)
+.\.venv\Scripts\python.exe -m src.data.inspect_idx --no-show
+```
+
+### Shared Utilities (`src/utils/`)
+- [`src/utils/config.py`](src/utils/config.py) — YAML config loading (`load_config`) and project-relative path resolution (`resolve_path`) backed by [`configs/base.yaml`](configs/base.yaml).
+- [`src/utils/seed.py`](src/utils/seed.py) — Deterministic seeding (`set_seed`, `seed_worker`) across `random`, `numpy`, and `torch`.
+- [`src/utils/device.py`](src/utils/device.py) — Compute device selection and diagnostics (`get_device`, `get_device_info`).
+- [`src/utils/logging.py`](src/utils/logging.py) — Console and optional file logger (`setup_logger`).
+
+### Run Unit Tests
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
 ## Repository Structure
 
-- [configs/](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/configs/README.md) — Experiment and model configuration files.
-- `data/` — Dataset storage (`mnist/`) and digitised device data (`device_characteristics/`).
+- [configs/](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/configs/README.md) — Experiment and base configuration files (`base.yaml`).
+- `data/` — Dataset storage (`mnist/{raw,idx}/`) and digitised device data (`device_characteristics/`).
 - [notebooks/](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/notebooks/README.md) — Exploratory analysis, curve digitisation, and visualisation notebooks.
-- `src/` — Source packages (`data`, `models`, `training`, `device`, `evaluation`).
+- `src/` — Source packages (`data`, `models`, `training`, `device`, `evaluation`, `utils`).
 - `experiments/` — Experiment runners and per-study directories (`baseline`, `rram`, `nonidealities`, `flake_size`).
 - `results/` — Generated figures (`plots/`) and summary tables (`tables/`).
 - `checkpoints/` — Saved model checkpoints.
 - `docs/` — Additional project documentation and notes.
-- `tests/` — Unit and integration tests.
+- `tests/` — Unit and smoke tests.
 - [REPRODUCTION_SPEC.md](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/REPRODUCTION_SPEC.md) — Structured specification tracking paper details and reproduction parameters.

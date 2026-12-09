@@ -1,0 +1,21 @@
+# Base repository configuration (Module 1 infrastructure only).
+# Scientific CNN, preprocessing, and RRAM device parameters are intentionally
+# omitted here until verified against the primary paper and Supplementary Note II.
+
+project:
+  name: MoS2-RRAM-CNN-Reproduction
+  paper_doi: 10.1038/s41467-022-30519-w
+
+paths:
+  mnist_raw_dir: data/mnist/raw
+  mnist_idx_dir: data/mnist/idx
+  device_data_dir: data/device_characteristics
+  results_dir: results
+  checkpoints_dir: checkpoints
+
+runtime:
+  # Provisional engineering default (not a paper parameter)
+  seed: 42
+  deterministic: true
+  device: auto
+  log_level: INFO

@@ -1,10 +1,7 @@
 # Configurations
 
-This directory will store structured configuration files (e.g., YAML or JSON) defining hyperparameters and experimental settings for:
+This directory stores structured configuration files (YAML) for the project:
 
-- Baseline ideal CNN training on MNIST
-- Digitised MoS₂ RRAM device parameters and conductance update models
-- Nonideality sweeps (variability, noise, quantization, faults)
-- Flake-size comparison experiments
+- [`base.yaml`](base.yaml) — Base repository paths (`data/mnist/raw`, `data/mnist/idx`, `data/device_characteristics`, `results`, `checkpoints`) and provisional runtime defaults (`seed`, `deterministic`, `device`, `log_level`) for Module 1 infrastructure.
 
-No configuration files are populated yet; parameters must first be verified and recorded in [REPRODUCTION_SPEC.md](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/REPRODUCTION_SPEC.md).
+Experiment-specific configurations (baseline ideal CNN, digitised MoS₂ RRAM device parameters, nonideality sweeps, and flake-size studies) will be added in subsequent modules once parameters are verified against the primary paper and Supplementary Note II in [`REPRODUCTION_SPEC.md`](../REPRODUCTION_SPEC.md).
