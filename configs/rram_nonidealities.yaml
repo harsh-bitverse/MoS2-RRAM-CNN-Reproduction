@@ -1,0 +1,181 @@
+# RRAM Nonidealities Configuration (Module 7).
+#
+# Integrates over base.yaml, mnist.yaml, model_cnn.yaml, device_mos2.yaml,
+# and rram_train.yaml.
+#
+# CRITICAL BACKWARD-COMPATIBILITY INVARIANT:
+#   All nonideality mechanisms below DEFAULT TO DISABLED / NEUTRAL so that
+#   Module 6 RRAM-constrained training behaviour remains completely unchanged.
+#
+# Provenance distinction:
+#   - Paper/SI-reported simulation settings:
+#       * state_quantization.num_states = 16 (SI Note II, p. 22 CNN simulation;
+#         distinct from Fig. S22's 9-state variability analysis).
+#       * d2d_variability.sigma_over_mu = 0.35 (SI Note II, p. 23 worst-case
+#         0.48 um CNN simulation setting; NOT a universal measured constant).
+#       * Nonlinearity/asymmetry (alpha_p=-0.7216, alpha_d=0.4280) fitted from
+#         digitised Fig. 4e (0.48 um flake; 1.20/2.40 um P-D curves unavailable).
+#   - Exploratory settings (NOT reported as measured constants in paper/SI):
+#       * c2c_variability, read_noise, power-law drift_exponent, stuck-at faults.
+
+experiment:
+  name: rram_nonidealities_study
+  run_name: nonidealities_full
+  mode: full
+
+device:
+  flake_size_um: 0.48
+
+nonidealities:
+  state_quantization:
+    enabled: false
+    # Paper/SI CNN simulation setting: 16 states (distinct from Fig. S22 9-state plot)
+    num_states: 16
+
+  d2d_variability:
+    enabled: false
+    model: gaussian
+    # Paper/SI worst-case CNN simulation setting for 0.48 um: sigma/mu = 0.35
+    sigma_over_mu: 0.35
+    # Fixed per device at initialization unless explicitly set to true
+    resample_each_step: false
+    seed: 101
+
+  c2c_variability:
+    enabled: false
+    # Exploratory settings (not specified in paper/SI)
+    distribution: gaussian
+    scale: 0.05
+    relative: true
+    seed: 202
+
+  read_noise:
+    enabled: false
+    # Exploratory settings applied transiently during forward computation only
+    mode: relative
+    sigma: 0.02
+    seed: 303
+
+  drift:
+    enabled: false
+    # Disabled by default; do not invent a measured drift exponent
+    drift_exponent: 0.0
+    t0_s: 1.0
+    time_per_step_s: 0.0
+    initial_elapsed_s: 1.0
+
+  stuck_at_faults:
+    enabled: false
+    # Exploratory settings (not specified in paper/SI)
+    stuck_hrs_fraction: 0.0
+    stuck_lrs_fraction: 0.0
+    seed: 404
+
+# Predefined study scenarios runnable via experiments/nonidealities/run_nonidealities.py
+scenarios:
+  ideal_rram_reference:
+    description: "Fitted 0.48 um MoS2 RRAM reference with all Module 7 nonidealities disabled."
+    nonidealities: {}
+
+  finite_states_16:
+    description: "SI Note II 16-state discrete conductance quantization."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+
+  d2d_variability_si_0_35:
+    description: "SI Note II worst-case D2D Gaussian variation (sigma/mu = 0.35, fixed at init)."
+    nonidealities:
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+        seed: 101
+
+  c2c_variability_exploratory:
+    description: "Exploratory cycle-to-cycle Gaussian programming variation (scale=0.05)."
+    nonidealities:
+      c2c_variability:
+        enabled: true
+        distribution: gaussian
+        scale: 0.05
+        relative: true
+        seed: 202
+
+  read_noise_exploratory:
+    description: "Exploratory relative forward-pass read noise (sigma=0.02)."
+    nonidealities:
+      read_noise:
+        enabled: true
+        mode: relative
+        sigma: 0.02
+        seed: 303
+
+  conductance_drift_exploratory:
+    description: "Exploratory power-law drift (nu=0.02, 10 s/step; NOT paper-measured)."
+    nonidealities:
+      drift:
+        enabled: true
+        drift_exponent: 0.02
+        t0_s: 1.0
+        time_per_step_s: 10.0
+        initial_elapsed_s: 1.0
+
+  stuck_at_faults_exploratory:
+    description: "Exploratory stuck-at faults (2% HRS + 2% LRS fixed at initialization)."
+    nonidealities:
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.02
+        stuck_lrs_fraction: 0.02
+        seed: 404
+
+  si_16states_plus_d2d:
+    description: "Combination of paper-reported simulation settings: 16 states + D2D sigma/mu=0.35."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+        seed: 101
+
+  combined_nonidealities_exploratory:
+    description: "Combined SI settings + exploratory C2C, read noise, drift, and stuck-at faults."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+        seed: 101
+      c2c_variability:
+        enabled: true
+        distribution: gaussian
+        scale: 0.05
+        relative: true
+        seed: 202
+      read_noise:
+        enabled: true
+        mode: relative
+        sigma: 0.02
+        seed: 303
+      drift:
+        enabled: true
+        drift_exponent: 0.02
+        t0_s: 1.0
+        time_per_step_s: 10.0
+        initial_elapsed_s: 1.0
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.02
+        stuck_lrs_fraction: 0.02
+        seed: 404

@@ -8,5 +8,6 @@ This directory stores structured configuration files (YAML) for the project:
 - [`baseline_train.yaml`](baseline_train.yaml) — Provisional baseline FP32 training, checkpointing, and evaluation configuration for Module 4 (merged over `base.yaml`, `mnist.yaml`, and `model_cnn.yaml`).
 - [`device_mos2.yaml`](device_mos2.yaml) — MoS₂ RRAM experimental data provenance (`0.48 µm` Fig. 4e), flake-size availability registry (`0.48`, `1.20`, `2.40 µm`), and fitted conductance model parameters for Module 5.
 - [`rram_train.yaml`](rram_train.yaml) — RRAM-constrained CNN training, differential weight-mapping, and pulse-quantised update configuration for Module 6.
+- [`rram_nonidealities.yaml`](rram_nonidealities.yaml) — Modular nonideality configuration and scenario definitions for Module 7 (all mechanisms default to disabled/neutral to preserve Module 6).
 
 Experiment-specific configurations (baseline ideal CNN, digitised MoS₂ RRAM device parameters, nonideality sweeps, and flake-size studies) will be added in subsequent modules once parameters are verified against the primary paper and Supplementary Note II in [`REPRODUCTION_SPEC.md`](../REPRODUCTION_SPEC.md).

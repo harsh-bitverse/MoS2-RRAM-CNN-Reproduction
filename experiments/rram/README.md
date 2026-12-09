@@ -31,7 +31,7 @@ $$G^+ = \text{clip}\!\left(G_0 + \frac{\gamma}{2} w,\; G_{\min},\; G_{\max}\righ
 1. **Ideal gradient update:** $-\eta \nabla_{W_{\text{eff}}} \mathcal{L}$
 2. **Desired weight change:** $\Delta W_{\text{desired}} = -\eta \nabla_{W_{\text{eff}}} \mathcal{L}$
 3. **Device-constrained conductance change:** Converted to $\Delta G_{\text{branch}} = \frac{\gamma}{2}|\Delta W_{\text{desired}}|$, quantized into integer pulses $n_{\text{pulses}}$ (`stochastic` rounding by default using a seeded `torch.Generator`), and applied to $(G^+, G^-)$ via `RRAMConductanceModel.step()` (`potentiation` on $G^+$ and `depression` on $G^-$ when $\Delta W > 0$; reversed when $\Delta W < 0$).
-4. **Effective reconstructed weight:** $W_{\text{eff}} = (G^+ - G^-) / \gamma$ written back into `param.data` for the next forward pass. Biases remain digital FP32 by default (`map_biases: false`).
+4. **Effective reconstructed weight:** $W_{\text{eff}} = (G^+ - G^-) / \gamma$ is written back into `param.data` for the next forward pass. Biases remain digital FP32 by default (`map_biases: false`). When optional Module 7 nonidealities (`RRAMNonidealityEngine`) are supplied to `RRAMWeightUpdater`, read-time effects (`read_noise`, `drift`, `d2d_variability`, `stuck_at_faults`) are applied cleanly via `prepare_forward_weights()` without mutating stored conductances; when omitted or disabled, Module 6 behaviour is unchanged.
 
 ## 3. Update Diagnostics & Pulse-Resolution Trade-off (Validated)
 

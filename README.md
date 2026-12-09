@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–6 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/numerical model, and RRAM-constrained CNN training). Nonidealities and flake-size studies are scheduled for Modules 7–8.
+> **Status:** **Modules 1–7 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/model, RRAM-constrained CNN training, and modular RRAM nonidealities). Flake-size comparison studies are scheduled for Module 8.
 
 ## Project Stages
 
@@ -117,6 +117,15 @@ See [`experiments/rram/README.md`](experiments/rram/README.md) and [`configs/rra
 
 # Full 100-epoch RRAM-constrained run (run on lab workstation)
 .\.venv\Scripts\python.exe -m experiments.rram.run_rram --run-name rram_0.48um_full
+```
+
+## Module 7 Usage & Verification
+
+See [`experiments/nonidealities/README.md`](experiments/nonidealities/README.md) and [`configs/rram_nonidealities.yaml`](configs/rram_nonidealities.yaml) for the modular nonidealities study (quantization, D2D/C2C variability, read noise, drift, stuck-at faults).
+
+```powershell
+# Battery-safe smoke comparison across key scenarios
+.\.venv\Scripts\python.exe -m experiments.nonidealities.run_nonidealities --smoke --scenarios ideal_rram_reference finite_states_16 d2d_variability_si_0_35 combined_nonidealities_exploratory
 ```
 
 ### Run Unit Tests

@@ -47,3 +47,15 @@ For single-pulse or multi-pulse updates (`RRAMConductanceModel.step(G, direction
 # Run Module 5 unit tests
 .\.venv\Scripts\python.exe -m unittest tests.test_device_model -v
 ```
+
+## 6. Nonideality Engine (`nonidealities.py`, Module 7)
+
+[`nonidealities.py`](nonidealities.py) provides `NonidealitiesConfig` and `RRAMNonidealityEngine` with six independently switchable mechanisms (all defaulting to `enabled=False` / neutral):
+- `StateQuantizationConfig`: discrete conductance levels (`num_states=16` SI CNN setting).
+- `DeviceVariabilityConfig`: static per-device Gaussian D2D scaling (`sigma_over_mu=0.35` SI worst-case setting).
+- `CycleVariabilityConfig`: per-pulse stochastic C2C perturbation (exploratory).
+- `ReadNoiseConfig`: transient forward-pass conductance noise leaving stored `g_pos`/`g_neg` untouched (exploratory).
+- `DriftConfig`: power-law retention drift $G(t) = \text{clip}(G_0 (t/t_0)^{-\nu}, G_{\min}, G_{\max})$ (disabled by default; exploratory).
+- `StuckAtFaultConfig`: fixed stuck-at-HRS (`G_min`) and stuck-at-LRS (`G_max`) cell masks (exploratory).
+
+See [`experiments/nonidealities/README.md`](../../experiments/nonidealities/README.md) for the paper-supported vs. exploratory parameter breakdown.

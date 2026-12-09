@@ -18,6 +18,7 @@ import torch
 import torch.nn as nn
 
 from src.device.conductance_model import RRAMConductanceModel
+from src.device.nonidealities import NonidealitiesConfig, RRAMNonidealityEngine
 from src.device.weight_mapping import DifferentialWeightMapper
 
 SUPPORTED_PULSE_QUANTIZATIONS = (
@@ -77,6 +78,7 @@ class RRAMWeightUpdater:
         conductance_model: RRAMConductanceModel,
         weight_mapper: DifferentialWeightMapper,
         update_config: PulseUpdateConfig,
+        nonidealities: NonidealitiesConfig | RRAMNonidealityEngine | None = None,
     ) -> None:
         self.model = model
         self.conductance_model = conductance_model
@@ -103,12 +105,38 @@ class RRAMWeightUpdater:
             else None
         )
 
+        if isinstance(nonidealities, RRAMNonidealityEngine):
+            self.nonideality_engine: RRAMNonidealityEngine | None = nonidealities
+        elif isinstance(nonidealities, NonidealitiesConfig) and nonidealities.any_enabled:
+            param_shapes = {
+                name: dict(model.named_parameters())[name].shape
+                for name in self.mapped_param_names
+            }
+            self.nonideality_engine = RRAMNonidealityEngine(
+                config=nonidealities,
+                g_min=conductance_model.config.g_min,
+                g_max=conductance_model.config.g_max,
+                device=self._device,
+                param_shapes=param_shapes,
+            )
+        else:
+            self.nonideality_engine = None
+
         self.g_pos: dict[str, torch.Tensor] = {}
         self.g_neg: dict[str, torch.Tensor] = {}
         self._initialize_conductances()
 
+    @property
+    def has_active_nonidealities(self) -> bool:
+        """Return True if a nonideality engine with enabled mechanisms is attached."""
+        return (
+            self.nonideality_engine is not None
+            and self.nonideality_engine.config.any_enabled
+        )
+
     def _initialize_conductances(self) -> None:
         """Map initial model weights to bounded differential conductances and sync weights."""
+        engine = self.nonideality_engine
         with torch.no_grad():
             named = dict(self.model.named_parameters())
             for name in self.mapped_param_names:
@@ -117,9 +145,47 @@ class RRAMWeightUpdater:
                     param.data,
                     quantize=self.config.quantize_conductance_states,
                 )
-                self.g_pos[name] = gp.clone()
-                self.g_neg[name] = gn.clone()
-                param.data.copy_(self.mapper.conductance_to_weight(gp, gn))
+                if engine is not None and engine.config.any_enabled:
+                    if engine.config.state_quantization.enabled:
+                        gp = engine.quantize_conductance(gp)
+                        gn = engine.quantize_conductance(gn)
+                    gp, gn = engine.apply_stuck_at_faults(name, gp, gn)
+                    self.g_pos[name] = gp.clone()
+                    self.g_neg[name] = gn.clone()
+                    gp_view, gn_view = engine.compute_read_conductances(
+                        name, gp, gn, apply_read_noise=False
+                    )
+                    param.data.copy_(self.mapper.conductance_to_weight(gp_view, gn_view))
+                else:
+                    self.g_pos[name] = gp.clone()
+                    self.g_neg[name] = gn.clone()
+                    param.data.copy_(self.mapper.conductance_to_weight(gp, gn))
+
+    def prepare_forward_weights(
+        self,
+        *,
+        apply_read_noise: bool = True,
+        time_s: float | None = None,
+    ) -> None:
+        """Populate forward-pass weights from stored conductances with read-time effects.
+
+        Stored ``self.g_pos`` and ``self.g_neg`` are never mutated by read noise
+        or drift during forward computation.
+        """
+        engine = self.nonideality_engine
+        if engine is None or not engine.config.any_enabled:
+            return
+        with torch.no_grad():
+            named = dict(self.model.named_parameters())
+            for name in self.mapped_param_names:
+                gp_view, gn_view = engine.compute_read_conductances(
+                    name,
+                    self.g_pos[name],
+                    self.g_neg[name],
+                    time_s=time_s,
+                    apply_read_noise=apply_read_noise,
+                )
+                named[name].data.copy_(self.mapper.conductance_to_weight(gp_view, gn_view))
 
     def _quantize_pulses(self, continuous_pulses: torch.Tensor) -> torch.Tensor:
         """Quantize continuous pulse counts according to ``pulse_quantization``."""
@@ -196,6 +262,8 @@ class RRAMWeightUpdater:
 
                 gp = self.g_pos[name]
                 gn = self.g_neg[name]
+                gp_prev = gp.clone() if self.has_active_nonidealities else gp
+                gn_prev = gn.clone() if self.has_active_nonidealities else gn
 
                 # 3. Apply physical potentiation/depression pulses per mask
                 if bool(torch.any(pos_mask)):
@@ -218,7 +286,16 @@ class RRAMWeightUpdater:
                     gp[neg_mask] = gp_dn
                     gn[neg_mask] = gn_up
 
-                if self.config.quantize_conductance_states:
+                engine = self.nonideality_engine
+                if engine is not None and engine.config.any_enabled:
+                    pulsed_mask = pos_mask | neg_mask
+                    gp = engine.apply_c2c_variation(gp_prev, gp, pulsed_mask)
+                    gn = engine.apply_c2c_variation(gn_prev, gn, pulsed_mask)
+                    if self.config.quantize_conductance_states or engine.config.state_quantization.enabled:
+                        gp = engine.quantize_conductance(gp)
+                        gn = engine.quantize_conductance(gn)
+                    gp, gn = engine.apply_stuck_at_faults(name, gp, gn)
+                elif self.config.quantize_conductance_states:
                     gp = self.mapper.quantize_conductance(gp)
                     gn = self.mapper.quantize_conductance(gn)
 
@@ -226,7 +303,13 @@ class RRAMWeightUpdater:
                 self.g_neg[name] = gn
 
                 # 4. Reconstruct effective weight for forward computation
-                w_after = self.mapper.conductance_to_weight(gp, gn)
+                if engine is not None and engine.config.any_enabled:
+                    gp_view, gn_view = engine.compute_read_conductances(
+                        name, gp, gn, apply_read_noise=False
+                    )
+                    w_after = self.mapper.conductance_to_weight(gp_view, gn_view)
+                else:
+                    w_after = self.mapper.conductance_to_weight(gp, gn)
                 param.data.copy_(w_after)
 
                 n_elem = desired_dw.numel()
@@ -241,6 +324,9 @@ class RRAMWeightUpdater:
         if self.bias_optimizer is not None:
             self.bias_optimizer.step()
 
+        if self.nonideality_engine is not None and self.nonideality_engine.config.any_enabled:
+            self.nonideality_engine.advance_time(1)
+
         if total_elements == 0:
             return UpdateStepDiagnostics(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -253,9 +339,30 @@ class RRAMWeightUpdater:
             max_conductance=global_max_g,
         )
 
+    def collect_nonideality_diagnostics(self) -> dict[str, float]:
+        """Collect conductance, quantization-error, drift, and fault diagnostics."""
+        all_g = torch.cat(
+            [v.detach().float().ravel() for v in (*self.g_pos.values(), *self.g_neg.values())]
+        )
+        summary: dict[str, float] = {
+            "conductance_mean_uS": float(all_g.mean().item()),
+            "conductance_std_uS": float(all_g.std(unbiased=False).item()),
+            "conductance_min_uS": float(all_g.min().item()),
+            "conductance_max_uS": float(all_g.max().item()),
+        }
+        if self.nonideality_engine is not None:
+            summary["elapsed_time_s"] = self.nonideality_engine.elapsed_time_s
+            summary.update(
+                self.nonideality_engine.compute_quantization_metrics(
+                    self.g_pos, self.g_neg, self.mapper
+                )
+            )
+            summary.update(self.nonideality_engine.fault_statistics())
+        return summary
+
     def state_dict(self) -> dict[str, Any]:
         """Serialize differential conductances, RNG state, and unmapped optimizer state."""
-        return {
+        payload: dict[str, Any] = {
             "g_pos": {k: v.detach().cpu() for k, v in self.g_pos.items()},
             "g_neg": {k: v.detach().cpu() for k, v in self.g_neg.items()},
             "generator_state": self._generator.get_state().cpu(),
@@ -263,9 +370,15 @@ class RRAMWeightUpdater:
                 self.bias_optimizer.state_dict() if self.bias_optimizer is not None else None
             ),
         }
+        if self.nonideality_engine is not None:
+            payload["nonidealities_state"] = self.nonideality_engine.state_dict()
+        return payload
 
     def load_state_dict(self, state: dict[str, Any]) -> None:
         """Restore differential conductances, RNG state, and sync model effective weights."""
+        if self.nonideality_engine is not None and "nonidealities_state" in state:
+            self.nonideality_engine.load_state_dict(state["nonidealities_state"])
+
         with torch.no_grad():
             named = dict(self.model.named_parameters())
             for name in self.mapped_param_names:
@@ -273,7 +386,13 @@ class RRAMWeightUpdater:
                 gn = state["g_neg"][name].to(device=self._device, dtype=named[name].dtype)
                 self.g_pos[name] = gp
                 self.g_neg[name] = gn
-                named[name].data.copy_(self.mapper.conductance_to_weight(gp, gn))
+                if self.nonideality_engine is not None and self.nonideality_engine.config.any_enabled:
+                    gp_v, gn_v = self.nonideality_engine.compute_read_conductances(
+                        name, gp, gn, apply_read_noise=False
+                    )
+                    named[name].data.copy_(self.mapper.conductance_to_weight(gp_v, gn_v))
+                else:
+                    named[name].data.copy_(self.mapper.conductance_to_weight(gp, gn))
 
         if "generator_state" in state:
             self._generator.set_state(state["generator_state"].to("cpu"))

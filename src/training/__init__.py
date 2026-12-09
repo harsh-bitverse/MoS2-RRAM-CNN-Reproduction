@@ -3,6 +3,8 @@
 from src.training.checkpoint import load_checkpoint, save_checkpoint
 from src.training.rram_trainer import (
     RRAMTrainingResult,
+    evaluate_rram_epoch,
+    evaluate_rram_model,
     fit_rram,
     load_rram_checkpoint,
     save_rram_checkpoint,
@@ -39,6 +41,8 @@ __all__ = [
     "build_loss_function",
     "build_optimizer",
     "evaluate_epoch",
+    "evaluate_rram_epoch",
+    "evaluate_rram_model",
     "fit",
     "fit_rram",
     "load_checkpoint",

@@ -12,6 +12,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
+from src.evaluation.metrics import EvaluationSummary, evaluate_model
 from src.training.rram_updater import RRAMWeightUpdater
 from src.training.trainer import (
     SUPPORTED_SELECTION_METRICS,
@@ -108,6 +109,9 @@ def train_one_epoch_rram(
         inputs = inputs.to(device)
         targets = targets.to(device)
 
+        if updater.has_active_nonidealities:
+            updater.prepare_forward_weights(apply_read_noise=True)
+
         updater.zero_grad()
         logits = model(inputs)
         loss = criterion(logits, targets)
@@ -131,6 +135,90 @@ def train_one_epoch_rram(
 
     mean_diags = {k: v / max(1, num_steps) for k, v in diag_sums.items()}
     return total_loss / total_samples, total_correct / total_samples, mean_diags
+
+
+def evaluate_rram_epoch(
+    model: nn.Module,
+    loader: DataLoader,
+    criterion: nn.Module,
+    updater: RRAMWeightUpdater,
+    device: torch.device,
+    max_batches: int | None = None,
+    time_s: float | None = None,
+) -> tuple[float, float]:
+    """Evaluate ``model`` with read-time nonidealities without mutating stored state."""
+    if not updater.has_active_nonidealities:
+        return evaluate_epoch(model, loader, criterion, device, max_batches=max_batches)
+
+    model.eval()
+    total_loss = 0.0
+    total_correct = 0
+    total_samples = 0
+
+    with torch.no_grad():
+        for batch_idx, (inputs, targets) in enumerate(loader):
+            if max_batches is not None and batch_idx >= max_batches:
+                break
+
+            updater.prepare_forward_weights(apply_read_noise=True, time_s=time_s)
+            inputs = inputs.to(device)
+            targets = targets.to(device)
+            logits = model(inputs)
+            loss = criterion(logits, targets)
+
+            batch_size = targets.size(0)
+            total_loss += float(loss.item()) * batch_size
+            preds = logits.argmax(dim=1)
+            total_correct += int((preds == targets).sum().item())
+            total_samples += batch_size
+
+    updater.prepare_forward_weights(apply_read_noise=False, time_s=time_s)
+    if total_samples == 0:
+        raise ValueError("Validation DataLoader produced 0 samples.")
+    return total_loss / total_samples, total_correct / total_samples
+
+
+def evaluate_rram_model(
+    model: nn.Module,
+    test_loader: DataLoader,
+    criterion: nn.Module,
+    updater: RRAMWeightUpdater,
+    device: torch.device,
+    num_classes: int = 10,
+    num_prediction_samples: int = 16,
+    max_batches: int | None = None,
+    time_s: float | None = None,
+) -> EvaluationSummary:
+    """Evaluate ``model`` on the isolated test set with active read-time nonidealities."""
+    if not updater.has_active_nonidealities:
+        return evaluate_model(
+            model=model,
+            test_loader=test_loader,
+            criterion=criterion,
+            device=device,
+            num_classes=num_classes,
+            num_prediction_samples=num_prediction_samples,
+            max_batches=max_batches,
+        )
+
+    def _pre_forward_hook(_mod: nn.Module, _inputs: tuple[Any, ...]) -> None:
+        updater.prepare_forward_weights(apply_read_noise=True, time_s=time_s)
+
+    handle = model.register_forward_pre_hook(_pre_forward_hook)
+    try:
+        summary = evaluate_model(
+            model=model,
+            test_loader=test_loader,
+            criterion=criterion,
+            device=device,
+            num_classes=num_classes,
+            num_prediction_samples=num_prediction_samples,
+            max_batches=max_batches,
+        )
+    finally:
+        handle.remove()
+        updater.prepare_forward_weights(apply_read_noise=False, time_s=time_s)
+    return summary
 
 
 def fit_rram(
@@ -209,13 +297,23 @@ def fit_rram(
         )
 
         if val_loader is not None:
-            val_loss, val_acc = evaluate_epoch(
-                model=model,
-                loader=val_loader,
-                criterion=criterion,
-                device=device,
-                max_batches=max_val_batches,
-            )
+            if updater.has_active_nonidealities:
+                val_loss, val_acc = evaluate_rram_epoch(
+                    model=model,
+                    loader=val_loader,
+                    criterion=criterion,
+                    updater=updater,
+                    device=device,
+                    max_batches=max_val_batches,
+                )
+            else:
+                val_loss, val_acc = evaluate_epoch(
+                    model=model,
+                    loader=val_loader,
+                    criterion=criterion,
+                    device=device,
+                    max_batches=max_val_batches,
+                )
         else:
             val_loss, val_acc = float("nan"), float("nan")
 
