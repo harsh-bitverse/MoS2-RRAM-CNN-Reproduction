@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Module 1 complete** (core configuration, reproducible seeding, CUDA/CPU device selection, logging utilities, and MNIST raw download/extraction/IDX inspection scripts). CNN models, training pipelines, and RRAM device simulations are scheduled for subsequent modules.
+> **Status:** **Modules 1–2 complete** (base configuration, seeding, device selection, logging, raw MNIST IDX ingestion, and configurable PyTorch MNIST `Dataset`/`DataLoader` pipeline). CNN models, training loops, and RRAM device simulations are scheduled for subsequent modules.
 
 ## Project Stages
 
@@ -67,6 +67,15 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 - [`src/utils/seed.py`](src/utils/seed.py) — Deterministic seeding (`set_seed`, `seed_worker`) across `random`, `numpy`, and `torch`.
 - [`src/utils/device.py`](src/utils/device.py) — Compute device selection and diagnostics (`get_device`, `get_device_info`).
 - [`src/utils/logging.py`](src/utils/logging.py) — Console and optional file logger (`setup_logger`).
+
+## Module 2 Usage & Verification
+
+See [`src/data/README.md`](src/data/README.md) and [`configs/mnist.yaml`](configs/mnist.yaml) for the PyTorch IDX dataset, preprocessing options, and train/validation/test split policy.
+
+```powershell
+# Verify PyTorch MNIST IDX DataLoaders from configs/mnist.yaml
+.\.venv\Scripts\python.exe -c "from src.data import create_mnist_dataloaders_from_config; loaders = create_mnist_dataloaders_from_config(); x, y = next(iter(loaders.train)); print('train:', len(loaders.train.dataset), 'val:', len(loaders.val.dataset), 'test:', len(loaders.test.dataset), 'batch:', tuple(x.shape), x.dtype)"
+```
 
 ### Run Unit Tests
 ```powershell

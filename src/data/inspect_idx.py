@@ -3,35 +3,18 @@
 from __future__ import annotations
 
 import argparse
-import struct
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+
+from src.data.idx_io import read_idx_image_header, read_idx_label_header
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 IDX_DIR = PROJECT_ROOT / "data" / "mnist" / "idx"
 
 IMAGE_FILE = IDX_DIR / "train-images-idx3-ubyte"
 LABEL_FILE = IDX_DIR / "train-labels-idx1-ubyte"
-
-
-def read_idx_image_header(image_file: Path) -> tuple[int, int, int, int]:
-    """Read and unpack the 16-byte IDX3 image file header."""
-    with open(image_file, "rb") as file:
-        header = file.read(16)
-    if len(header) != 16:
-        raise ValueError(f"Invalid IDX image header in {image_file}")
-    return struct.unpack(">IIII", header)
-
-
-def read_idx_label_header(label_file: Path) -> tuple[int, int]:
-    """Read and unpack the 8-byte IDX1 label file header."""
-    with open(label_file, "rb") as file:
-        header = file.read(8)
-    if len(header) != 8:
-        raise ValueError(f"Invalid IDX label header in {label_file}")
-    return struct.unpack(">II", header)
 
 
 def read_sample(

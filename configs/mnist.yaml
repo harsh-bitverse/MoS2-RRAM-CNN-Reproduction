@@ -1,0 +1,38 @@
+# Provisional MNIST dataset and preprocessing configuration (Module 2).
+# Parameters marked provisional have NOT yet been verified against the primary
+# paper or Supplementary Note II / Supplementary Figs. S22-S24.
+
+paths:
+  mnist_idx_dir: data/mnist/idx
+
+runtime:
+  # Provisional engineering default (not a paper parameter)
+  seed: 42
+
+data:
+  # Paper reports compressing 28x28 MNIST inputs to 14x14; exact method TBD.
+  # Supported: 28, 14
+  image_size: 14
+
+  # Provisional default ("bilinear"); paper compression method is TBD.
+  # Supported: bilinear, bicubic, nearest, area, avg_pool, max_pool
+  resize_method: bilinear
+
+  # Provisional default ("zero_one"); paper pixel normalization is TBD.
+  # Supported: none, zero_one, neg_one_one, standardize
+  normalization: zero_one
+  norm_mean: 0.1307
+  norm_std: 0.3081
+
+  # Provisional split policy (paper train/validation split is TBD).
+  # Validation indices are drawn exclusively from the 60,000 training split;
+  # the 10,000 test samples remain strictly isolated.
+  val_fraction: 0.1
+  split_seed: 42
+  shuffle_seed: 42
+
+  # Provisional DataLoader settings (paper batch size is TBD).
+  batch_size: 64
+  shuffle_train: true
+  num_workers: 0
+  pin_memory: false
