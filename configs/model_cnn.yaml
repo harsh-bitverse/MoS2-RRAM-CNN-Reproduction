@@ -1,0 +1,37 @@
+# Baseline CNN Architecture Configuration (Module 3).
+#
+# Paper-reported values (Nature Communications 2022, DOI: 10.1038/s41467-022-30519-w):
+#   - input_size: 14 (28x28 MNIST compressed to 14x14)
+#   - conv_out_channels: 5 (five convolutional filters)
+#   - conv_kernel_size: 7 (7x7 kernel)
+#   - fc_hidden_dim: 30 (30 hidden neurons)
+#   - num_classes: 10 (MNIST digit classes)
+#
+# Provisional defaults below must be verified against Supplementary Note II and
+# Supplementary Figs. S22-S24 before claiming exact reproduction.
+
+model:
+  name: mos2_baseline_cnn
+
+  # Paper-reported architectural dimensions
+  in_channels: 1
+  input_size: 14
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  fc_hidden_dim: 30
+  num_classes: 10
+
+  # Provisional choices (TBD in Supplementary Note II / Figs. S22-S24)
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+
+  # Optional pooling: disabled by default unless SI indicates pooling
+  # Supported: none, max, avg
+  pooling_type: none
+  pool_kernel_size: 2
+  pool_stride: null
+
+  fc_activation: relu
+  fc_bias: true

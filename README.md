@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–2 complete** (base configuration, seeding, device selection, logging, raw MNIST IDX ingestion, and configurable PyTorch MNIST `Dataset`/`DataLoader` pipeline). CNN models, training loops, and RRAM device simulations are scheduled for subsequent modules.
+> **Status:** **Modules 1–3 complete** (base utilities, configurable PyTorch MNIST IDX pipeline, and configurable baseline CNN architecture). Training loops and RRAM device simulations are scheduled for subsequent modules.
 
 ## Project Stages
 
@@ -75,6 +75,15 @@ See [`src/data/README.md`](src/data/README.md) and [`configs/mnist.yaml`](config
 ```powershell
 # Verify PyTorch MNIST IDX DataLoaders from configs/mnist.yaml
 .\.venv\Scripts\python.exe -c "from src.data import create_mnist_dataloaders_from_config; loaders = create_mnist_dataloaders_from_config(); x, y = next(iter(loaders.train)); print('train:', len(loaders.train.dataset), 'val:', len(loaders.val.dataset), 'test:', len(loaders.test.dataset), 'batch:', tuple(x.shape), x.dtype)"
+```
+
+## Module 3 Usage & Verification
+
+See [`src/models/README.md`](src/models/README.md) and [`configs/model_cnn.yaml`](configs/model_cnn.yaml) for the configurable `1-Conv + 2-FC` CNN topology, tensor shapes, and parameter counts.
+
+```powershell
+# Inspect model summary and parameter counts from configs/model_cnn.yaml
+.\.venv\Scripts\python.exe -c "from src.models import build_cnn_from_config; m = build_cnn_from_config(); print(m.summary(batch_size=64).format_table())"
 ```
 
 ### Run Unit Tests
