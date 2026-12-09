@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–3 complete** (base utilities, configurable PyTorch MNIST IDX pipeline, and configurable baseline CNN architecture). Training loops and RRAM device simulations are scheduled for subsequent modules.
+> **Status:** **Modules 1–4 complete** (base utilities, PyTorch MNIST IDX pipeline, configurable baseline CNN architecture, and baseline FP32 training/checkpointing/evaluation pipeline). RRAM device modelling and device-constrained CNN training are scheduled for subsequent modules.
 
 ## Project Stages
 
@@ -84,6 +84,18 @@ See [`src/models/README.md`](src/models/README.md) and [`configs/model_cnn.yaml`
 ```powershell
 # Inspect model summary and parameter counts from configs/model_cnn.yaml
 .\.venv\Scripts\python.exe -c "from src.models import build_cnn_from_config; m = build_cnn_from_config(); print(m.summary(batch_size=64).format_table())"
+```
+
+## Module 4 Usage & Verification
+
+See [`experiments/baseline/README.md`](experiments/baseline/README.md) and [`configs/baseline_train.yaml`](configs/baseline_train.yaml) for the baseline training, checkpointing, and isolated test evaluation pipeline.
+
+```powershell
+# Battery-safe 2-epoch subset smoke run (outputs under smoke_test/)
+.\.venv\Scripts\python.exe -m experiments.baseline.run_baseline --smoke
+
+# Full 100-epoch baseline experiment (run on lab workstation)
+.\.venv\Scripts\python.exe -m experiments.baseline.run_baseline --run-name baseline_full
 ```
 
 ### Run Unit Tests

@@ -59,6 +59,20 @@ def load_config(
     return data
 
 
+def load_merged_configs(
+    config_paths: list[str | Path] | tuple[str | Path, ...],
+    overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Load and deep-merge multiple YAML configuration files in order."""
+    merged: dict[str, Any] = {}
+    for cfg_path in config_paths:
+        loaded = load_config(cfg_path)
+        merged = _deep_merge(merged, loaded)
+    if overrides:
+        merged = _deep_merge(merged, overrides)
+    return merged
+
+
 def resolve_path(path_value: str | Path, base_dir: Path = PROJECT_ROOT) -> Path:
     """Resolve a relative configuration path against ``base_dir``."""
     path = Path(path_value)

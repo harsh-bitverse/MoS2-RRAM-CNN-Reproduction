@@ -1,0 +1,44 @@
+# Baseline Ideal FP32 CNN Training Configuration (Module 4).
+#
+# Integrates:
+#   - configs/base.yaml (paths and runtime seed/device/logging)
+#   - configs/mnist.yaml (MNIST IDX dataset, 14x14 resizing, normalization, split)
+#   - configs/model_cnn.yaml (1-Conv + 2-FC baseline CNN architecture)
+#
+# Scientific integrity note:
+#   - Paper reports 100 training epochs and 98.24% GPU-trained CNN accuracy.
+#   - Optimizer, learning rate, weight decay, loss function, batch size, and
+#     preprocessing/topology choices below are PROVISIONAL defaults (TBD in
+#     Supplementary Note II and Supplementary Figs. S22-S24).
+#   - Do NOT claim exact reproduction of the paper's 98.24% benchmark.
+
+experiment:
+  name: baseline_cnn
+  run_name: baseline_full
+  mode: full
+
+training:
+  # Paper reports 100 epochs; smoke mode overrides this to 2 epochs on a subset.
+  epochs: 100
+
+  # Provisional optimization defaults (TBD in Supplementary Note II)
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  loss_function: cross_entropy
+  grad_clip_norm: null
+
+  # Checkpoint selection based strictly on validation data (never test data)
+  selection_metric: val_accuracy
+
+  # Optional caps for lightweight smoke tests (null = use full splits)
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+evaluation:
+  num_prediction_samples: 16
