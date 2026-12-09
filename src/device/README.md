@@ -59,3 +59,7 @@ For single-pulse or multi-pulse updates (`RRAMConductanceModel.step(G, direction
 - `StuckAtFaultConfig`: fixed stuck-at-HRS (`G_min`) and stuck-at-LRS (`G_max`) cell masks (exploratory).
 
 See [`experiments/nonidealities/README.md`](../../experiments/nonidealities/README.md) for the paper-supported vs. exploratory parameter breakdown.
+
+## 7. Flake-Size Comparative Analysis (`flake_size_analysis.py`, Module 8)
+
+[`flake_size_analysis.py`](flake_size_analysis.py) parses and validates [`flake_size_comparison.csv`](../../data/device_characteristics/flake_size_comparison.csv) across `0.48 µm`, `1.20 µm`, and `2.40 µm`, computing CV%, Student-$t$ / chi-squared 95% CIs where $N=50$ is known (SI Fig. S12), derived `0.6 V` separation metrics (explicitly tagged as derived from SI Fig. S24 visual estimates), and separating hypothetical sensitivity inputs (`HypotheticalFlakeSensitivityScenario`) from experimental data. See [`experiments/flake_size/README.md`](../../experiments/flake_size/README.md).

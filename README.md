@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–7 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/model, RRAM-constrained CNN training, and modular RRAM nonidealities). Flake-size comparison studies are scheduled for Module 8.
+> **Status:** **Modules 1–8 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/model, RRAM-constrained CNN training, modular RRAM nonidealities, and MoS₂ flake-size comparative analysis). Full 100-epoch training runs and sweeps are configured for execution on the laboratory workstation.
 
 ## Project Stages
 
@@ -126,6 +126,15 @@ See [`experiments/nonidealities/README.md`](experiments/nonidealities/README.md)
 ```powershell
 # Battery-safe smoke comparison across key scenarios
 .\.venv\Scripts\python.exe -m experiments.nonidealities.run_nonidealities --smoke --scenarios ideal_rram_reference finite_states_16 d2d_variability_si_0_35 combined_nonidealities_exploratory
+```
+
+## Module 8 Usage & Verification
+
+See [`experiments/flake_size/README.md`](experiments/flake_size/README.md) and [`data/device_characteristics/flake_size_comparison.csv`](data/device_characteristics/flake_size_comparison.csv) for the comparative `0.48`, `1.20`, and `2.40 µm` flake-size analysis.
+
+```powershell
+# Generate comparative flake-size tables, summary JSON, and plots
+.\.venv\Scripts\python.exe -m experiments.flake_size.run_flake_size_analysis
 ```
 
 ### Run Unit Tests
