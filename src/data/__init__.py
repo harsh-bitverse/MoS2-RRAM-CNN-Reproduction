@@ -18,6 +18,7 @@ from src.data.idx_io import (
 from src.data.mnist_dataset import DEFAULT_IDX_DIR, MNISTIDXDataset
 from src.data.preprocessing import (
     PROVISIONAL_IMAGE_SIZE,
+    PROVISIONAL_INPUT_QUANTIZATION_BITS,
     PROVISIONAL_NORM_MEAN,
     PROVISIONAL_NORM_STD,
     PROVISIONAL_NORMALIZATION,
@@ -26,6 +27,8 @@ from src.data.preprocessing import (
     SUPPORTED_NORMALIZATIONS,
     SUPPORTED_RESIZE_METHODS,
     MNISTPreprocessor,
+    compute_input_quantization_error,
+    quantize_input_tensor,
 )
 
 __all__ = [
@@ -36,6 +39,7 @@ __all__ = [
     "MNISTPreprocessor",
     "PROVISIONAL_BATCH_SIZE",
     "PROVISIONAL_IMAGE_SIZE",
+    "PROVISIONAL_INPUT_QUANTIZATION_BITS",
     "PROVISIONAL_NORMALIZATION",
     "PROVISIONAL_NORM_MEAN",
     "PROVISIONAL_NORM_STD",
@@ -44,10 +48,12 @@ __all__ = [
     "SUPPORTED_IMAGE_SIZES",
     "SUPPORTED_NORMALIZATIONS",
     "SUPPORTED_RESIZE_METHODS",
+    "compute_input_quantization_error",
     "create_mnist_dataloaders",
     "create_mnist_dataloaders_from_config",
     "load_idx_images",
     "load_idx_labels",
+    "quantize_input_tensor",
     "read_idx_image_header",
     "read_idx_label_header",
     "split_train_val_indices",

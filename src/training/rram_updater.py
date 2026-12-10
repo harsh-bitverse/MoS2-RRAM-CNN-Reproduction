@@ -146,20 +146,31 @@ class RRAMWeightUpdater:
                     quantize=self.config.quantize_conductance_states,
                 )
                 if engine is not None and engine.config.any_enabled:
-                    if engine.config.state_quantization.enabled:
-                        gp = engine.quantize_conductance(gp)
-                        gn = engine.quantize_conductance(gn)
+                    # Read-time finite-state quantization does NOT overwrite stored conductances;
+                    # only stuck-at faults constrain physical programmed storage cells.
                     gp, gn = engine.apply_stuck_at_faults(name, gp, gn)
                     self.g_pos[name] = gp.clone()
                     self.g_neg[name] = gn.clone()
                     gp_view, gn_view = engine.compute_read_conductances(
                         name, gp, gn, apply_read_noise=False
                     )
-                    param.data.copy_(self.mapper.conductance_to_weight(gp_view, gn_view))
+                    param.data.copy_(
+                        self.mapper.conductance_to_weight(
+                            gp_view,
+                            gn_view,
+                            apply_kernel_quantization=True,
+                        )
+                    )
                 else:
                     self.g_pos[name] = gp.clone()
                     self.g_neg[name] = gn.clone()
-                    param.data.copy_(self.mapper.conductance_to_weight(gp, gn))
+                    param.data.copy_(
+                        self.mapper.conductance_to_weight(
+                            gp,
+                            gn,
+                            apply_kernel_quantization=True,
+                        )
+                    )
 
     def prepare_forward_weights(
         self,
@@ -169,23 +180,33 @@ class RRAMWeightUpdater:
     ) -> None:
         """Populate forward-pass weights from stored conductances with read-time effects.
 
-        Stored ``self.g_pos`` and ``self.g_neg`` are never mutated by read noise
-        or drift during forward computation.
+        Stored ``self.g_pos`` and ``self.g_neg`` are never mutated by read-time
+        quantization, read noise, or drift during forward computation.
         """
         engine = self.nonideality_engine
-        if engine is None or not engine.config.any_enabled:
+        has_kernel_q = self.mapper.config.kernel_quantization_bits is not None
+        if (engine is None or not engine.config.any_enabled) and not has_kernel_q:
             return
         with torch.no_grad():
             named = dict(self.model.named_parameters())
             for name in self.mapped_param_names:
-                gp_view, gn_view = engine.compute_read_conductances(
-                    name,
-                    self.g_pos[name],
-                    self.g_neg[name],
-                    time_s=time_s,
-                    apply_read_noise=apply_read_noise,
+                if engine is not None and engine.config.any_enabled:
+                    gp_view, gn_view = engine.compute_read_conductances(
+                        name,
+                        self.g_pos[name],
+                        self.g_neg[name],
+                        time_s=time_s,
+                        apply_read_noise=apply_read_noise,
+                    )
+                else:
+                    gp_view, gn_view = self.g_pos[name], self.g_neg[name]
+                named[name].data.copy_(
+                    self.mapper.conductance_to_weight(
+                        gp_view,
+                        gn_view,
+                        apply_kernel_quantization=True,
+                    )
                 )
-                named[name].data.copy_(self.mapper.conductance_to_weight(gp_view, gn_view))
 
     def _quantize_pulses(self, continuous_pulses: torch.Tensor) -> torch.Tensor:
         """Quantize continuous pulse counts according to ``pulse_quantization``."""
@@ -291,9 +312,9 @@ class RRAMWeightUpdater:
                     pulsed_mask = pos_mask | neg_mask
                     gp = engine.apply_c2c_variation(gp_prev, gp, pulsed_mask)
                     gn = engine.apply_c2c_variation(gn_prev, gn, pulsed_mask)
-                    if self.config.quantize_conductance_states or engine.config.state_quantization.enabled:
-                        gp = engine.quantize_conductance(gp)
-                        gn = engine.quantize_conductance(gn)
+                    if self.config.quantize_conductance_states:
+                        gp = self.mapper.quantize_conductance(gp)
+                        gn = self.mapper.quantize_conductance(gn)
                     gp, gn = engine.apply_stuck_at_faults(name, gp, gn)
                 elif self.config.quantize_conductance_states:
                     gp = self.mapper.quantize_conductance(gp)
@@ -307,9 +328,13 @@ class RRAMWeightUpdater:
                     gp_view, gn_view = engine.compute_read_conductances(
                         name, gp, gn, apply_read_noise=False
                     )
-                    w_after = self.mapper.conductance_to_weight(gp_view, gn_view)
+                    w_after = self.mapper.conductance_to_weight(
+                        gp_view, gn_view, apply_kernel_quantization=True
+                    )
                 else:
-                    w_after = self.mapper.conductance_to_weight(gp, gn)
+                    w_after = self.mapper.conductance_to_weight(
+                        gp, gn, apply_kernel_quantization=True
+                    )
                 param.data.copy_(w_after)
 
                 n_elem = desired_dw.numel()
@@ -344,11 +369,22 @@ class RRAMWeightUpdater:
         all_g = torch.cat(
             [v.detach().float().ravel() for v in (*self.g_pos.values(), *self.g_neg.values())]
         )
+        all_w_nom = torch.cat(
+            [
+                self.mapper.conductance_to_weight(
+                    self.g_pos[k], self.g_neg[k], apply_kernel_quantization=False
+                ).detach().float().ravel()
+                for k in self.mapped_param_names
+            ]
+        )
+        kernel_q_metrics = self.mapper.compute_kernel_quantization_metrics(all_w_nom)
         summary: dict[str, float] = {
             "conductance_mean_uS": float(all_g.mean().item()),
             "conductance_std_uS": float(all_g.std(unbiased=False).item()),
             "conductance_min_uS": float(all_g.min().item()),
             "conductance_max_uS": float(all_g.max().item()),
+            "kernel_quantization_rmse": kernel_q_metrics["kernel_quantization_rmse"],
+            "kernel_quantization_max_error": kernel_q_metrics["kernel_quantization_max_error"],
         }
         if self.nonideality_engine is not None:
             summary["elapsed_time_s"] = self.nonideality_engine.elapsed_time_s
@@ -390,9 +426,17 @@ class RRAMWeightUpdater:
                     gp_v, gn_v = self.nonideality_engine.compute_read_conductances(
                         name, gp, gn, apply_read_noise=False
                     )
-                    named[name].data.copy_(self.mapper.conductance_to_weight(gp_v, gn_v))
+                    named[name].data.copy_(
+                        self.mapper.conductance_to_weight(
+                            gp_v, gn_v, apply_kernel_quantization=True
+                        )
+                    )
                 else:
-                    named[name].data.copy_(self.mapper.conductance_to_weight(gp, gn))
+                    named[name].data.copy_(
+                        self.mapper.conductance_to_weight(
+                            gp, gn, apply_kernel_quantization=True
+                        )
+                    )
 
         if "generator_state" in state:
             self._generator.set_state(state["generator_state"].to("cpu"))

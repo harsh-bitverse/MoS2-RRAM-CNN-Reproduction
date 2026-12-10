@@ -48,12 +48,14 @@ from src.training import (
 )
 from src.utils import (
     PROJECT_ROOT,
+    build_experiment_provenance,
     get_device,
     get_device_info,
     load_merged_configs,
     resolve_path,
     set_seed,
     setup_logger,
+    verify_and_summarize_splits,
 )
 
 DEFAULT_NONIDEALITIES_CONFIG_CHAIN = (
@@ -150,6 +152,20 @@ def run_single_nonideality_scenario(
         shuffle=False,
         seed=seed,
     )
+    split_summary = verify_and_summarize_splits(
+        loaders.train_indices,
+        loaders.val_indices,
+        len(train_loader.dataset),
+        len(val_loader.dataset) if val_loader is not None else 0,
+        len(test_loader.dataset),
+        val_fraction=float(cfg.get("data", {}).get("val_fraction", 0.1)),
+    )
+    logger.info(
+        "Verified disjoint dataset splits | train=%d | val=%d | test=%d",
+        split_summary["train_samples"],
+        split_summary["val_samples"],
+        split_summary["test_samples"],
+    )
 
     model = build_cnn_from_config(config=cfg).to(device)
     criterion = build_loss_function(str(train_cfg.get("loss_function", "cross_entropy")))
@@ -167,12 +183,15 @@ def run_single_nonideality_scenario(
     )
     cond_model = RRAMConductanceModel(cond_cfg)
 
-    nonid_cfg = NonidealitiesConfig.from_dict(cfg.get("nonidealities"))
+    nonid_cfg = NonidealitiesConfig.from_dict(
+        cfg.get("nonidealities"), experiment_seed=seed
+    )
     raw_states = (
         nonid_cfg.state_quantization.num_states
         if nonid_cfg.state_quantization.enabled
         else mapping_cfg.get("num_states", 16)
     )
+    raw_kernel_bits = mapping_cfg.get("kernel_quantization_bits", None)
     mapper = DifferentialWeightMapper(
         WeightMappingConfig(
             g_min=cond_cfg.g_min,
@@ -180,6 +199,9 @@ def run_single_nonideality_scenario(
             w_max=float(mapping_cfg.get("w_max", 1.0)),
             num_states=int(raw_states) if raw_states is not None else None,
             mapping_mode=str(mapping_cfg.get("mapping_mode", "differential_symmetric")),
+            kernel_quantization_bits=(
+                int(raw_kernel_bits) if raw_kernel_bits is not None else None
+            ),
         )
     )
     pulse_cfg = PulseUpdateConfig(
@@ -256,6 +278,16 @@ def run_single_nonideality_scenario(
     runtime_s = time.perf_counter() - t_start
     diags = updater.collect_nonideality_diagnostics()
     history = train_result.history
+    provenance = build_experiment_provenance(
+        cfg=cfg,
+        model=model,
+        seed=seed,
+        split_summary=split_summary,
+        device_model=cond_model,
+        weight_mapper=mapper,
+        updater=updater,
+        nonidealities_cfg=nonid_cfg,
+    )
 
     record = {
         "scenario": scenario_name,
@@ -278,6 +310,7 @@ def run_single_nonideality_scenario(
         "runtime_seconds": round(runtime_s, 4),
         "nonidealities_config": nonid_cfg.to_dict(),
         "diagnostics": diags,
+        "provenance": provenance,
     }
 
     save_evaluation_outputs(
@@ -307,10 +340,9 @@ def run_nonidealities_suite(
     output_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Execute one or more nonideality scenarios and export comparative summaries."""
-    config_paths = list(DEFAULT_NONIDEALITIES_CONFIG_CHAIN[:-1])
-    config_paths.append(
-        Path(config_path) if config_path is not None else DEFAULT_NONIDEALITIES_CONFIG_CHAIN[-1]
-    )
+    config_paths = list(DEFAULT_NONIDEALITIES_CONFIG_CHAIN)
+    if config_path is not None:
+        config_paths.append(Path(config_path))
     base_cfg = load_merged_configs(config_paths, overrides=overrides)
 
     exp_cfg = base_cfg.get("experiment", {})
@@ -459,6 +491,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--run-name", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--device", type=str, default=None)
     return parser.parse_args(argv)
 
@@ -486,6 +519,10 @@ def main(argv: list[str] | None = None) -> int:
             overrides.setdefault("experiment", {})["run_name"] = args.run_name
         if args.epochs is not None:
             overrides.setdefault("training", {})["epochs"] = args.epochs
+
+    if args.seed is not None:
+        overrides.setdefault("runtime", {})["seed"] = int(args.seed)
+        overrides.setdefault("data", {})["shuffle_seed"] = int(args.seed)
 
     if args.device is not None:
         overrides.setdefault("runtime", {})["device"] = args.device

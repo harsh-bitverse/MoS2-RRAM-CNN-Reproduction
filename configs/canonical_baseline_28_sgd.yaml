@@ -1,0 +1,56 @@
+# Canonical 28x28 Ideal FP32 SGD Comparator (Phase B).
+# Matches the pure gradient-step structure (SGD without momentum) of differential RRAM updates.
+
+experiment:
+  name: canonical_baseline_28_sgd
+  run_name: canon28_sgd
+  mode: full
+  classification: extension
+
+data:
+  image_size: 28
+  resize_method: bilinear
+  normalization: zero_one
+  input_quantization_bits: null
+  val_fraction: 0.16666666666666666
+  split_seed: 42
+  shuffle_seed: 42
+  batch_size: 64
+  shuffle_train: true
+
+model:
+  name: mos2_baseline_cnn
+  in_channels: 1
+  input_size: 28
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+  pooling_type: max
+  pool_kernel_size: 2
+  pool_stride: 2
+  fc_hidden_dim: 30
+  fc_activation: relu
+  fc_bias: true
+  num_classes: 10
+
+training:
+  epochs: 100
+  optimizer: sgd
+  learning_rate: 0.05
+  weight_decay: 0.0
+  momentum: 0.0
+  loss_function: cross_entropy
+  grad_clip_norm: null
+  selection_metric: val_accuracy
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+evaluation:
+  num_prediction_samples: 16

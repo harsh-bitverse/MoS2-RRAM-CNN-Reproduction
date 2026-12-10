@@ -1,0 +1,65 @@
+# Canonical 14x14 Ideal FP32 CNN Baseline Configuration (Phase B).
+#
+# Canonical Split: 50,000 train / 10,000 val / 10,000 isolated test (val_fraction = 1/6).
+# Canonical 14 Architecture:
+#   Input(1, 14, 14) -> Conv2d(1, 5, k=7, s=1, p=0) -> (5, 8, 8)
+#   -> ReLU -> MaxPool2d(2, 2) -> (5, 4, 4) -> Flatten(80) -> FC1(30) -> ReLU -> FC2(10)
+#
+# Note: Matches main paper / Fig. 4g's 14x14 compressed-input cartoon (~8x8 -> ~4x4),
+# distinct from SI Table I Row 2's FC(30x605) dimension (see configs/canonical_baseline_28.yaml).
+# Do NOT claim exact reproduction of the paper's 98.24% GPU accuracy.
+
+experiment:
+  name: canonical_baseline_14
+  run_name: canon14_adam
+  mode: full
+  classification: reproduction_attempt
+
+data:
+  image_size: 14
+  resize_method: bilinear
+  normalization: zero_one
+  input_quantization_bits: null
+  # Exact 1/6 of 60,000 source train split = 50,000 train / 10,000 val; 10,000 test isolated
+  val_fraction: 0.16666666666666666
+  split_seed: 42
+  shuffle_seed: 42
+  batch_size: 64
+  shuffle_train: true
+
+model:
+  name: mos2_baseline_cnn
+  in_channels: 1
+  input_size: 14
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+  pooling_type: max
+  pool_kernel_size: 2
+  pool_stride: 2
+  fc_hidden_dim: 30
+  fc_activation: relu
+  fc_bias: true
+  num_classes: 10
+
+training:
+  epochs: 100
+  optimizer: adam
+  learning_rate: 0.001
+  weight_decay: 0.0
+  momentum: 0.9
+  loss_function: cross_entropy
+  grad_clip_norm: null
+  selection_metric: val_accuracy
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+evaluation:
+  num_prediction_samples: 16

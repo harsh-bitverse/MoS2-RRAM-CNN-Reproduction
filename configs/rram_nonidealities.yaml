@@ -39,7 +39,8 @@ nonidealities:
     sigma_over_mu: 0.35
     # Fixed per device at initialization unless explicitly set to true
     resample_each_step: false
-    seed: 101
+    # null = derived automatically from runtime.seed + 1000 (explicit int overrides)
+    seed: null
 
   c2c_variability:
     enabled: false
@@ -47,14 +48,16 @@ nonidealities:
     distribution: gaussian
     scale: 0.05
     relative: true
-    seed: 202
+    # null = derived automatically from runtime.seed + 2000 (explicit int overrides)
+    seed: null
 
   read_noise:
     enabled: false
     # Exploratory settings applied transiently during forward computation only
     mode: relative
     sigma: 0.02
-    seed: 303
+    # null = derived automatically from runtime.seed + 3000 (explicit int overrides)
+    seed: null
 
   drift:
     enabled: false
@@ -69,16 +72,19 @@ nonidealities:
     # Exploratory settings (not specified in paper/SI)
     stuck_hrs_fraction: 0.0
     stuck_lrs_fraction: 0.0
-    seed: 404
+    # null = derived automatically from runtime.seed + 4000 (explicit int overrides)
+    seed: null
 
 # Predefined study scenarios runnable via experiments/nonidealities/run_nonidealities.py
+# NOTE: Mechanism seeds are intentionally omitted here so they derive deterministically
+# from runtime.seed (+1000/+2000/+3000/+4000) unless explicitly overridden at top level.
 scenarios:
   ideal_rram_reference:
     description: "Fitted 0.48 um MoS2 RRAM reference with all Module 7 nonidealities disabled."
     nonidealities: {}
 
   finite_states_16:
-    description: "SI Note II 16-state discrete conductance quantization."
+    description: "SI Note II 16-state discrete read-time conductance quantization."
     nonidealities:
       state_quantization:
         enabled: true
@@ -92,7 +98,6 @@ scenarios:
         model: gaussian
         sigma_over_mu: 0.35
         resample_each_step: false
-        seed: 101
 
   c2c_variability_exploratory:
     description: "Exploratory cycle-to-cycle Gaussian programming variation (scale=0.05)."
@@ -102,7 +107,6 @@ scenarios:
         distribution: gaussian
         scale: 0.05
         relative: true
-        seed: 202
 
   read_noise_exploratory:
     description: "Exploratory relative forward-pass read noise (sigma=0.02)."
@@ -111,7 +115,6 @@ scenarios:
         enabled: true
         mode: relative
         sigma: 0.02
-        seed: 303
 
   conductance_drift_exploratory:
     description: "Exploratory power-law drift (nu=0.02, 10 s/step; NOT paper-measured)."
@@ -130,10 +133,9 @@ scenarios:
         enabled: true
         stuck_hrs_fraction: 0.02
         stuck_lrs_fraction: 0.02
-        seed: 404
 
   si_16states_plus_d2d:
-    description: "Combination of paper-reported simulation settings: 16 states + D2D sigma/mu=0.35."
+    description: "Combination of paper-reported simulation settings: 16 states (read-time) + D2D sigma/mu=0.35."
     nonidealities:
       state_quantization:
         enabled: true
@@ -143,7 +145,6 @@ scenarios:
         model: gaussian
         sigma_over_mu: 0.35
         resample_each_step: false
-        seed: 101
 
   combined_nonidealities_exploratory:
     description: "Combined SI settings + exploratory C2C, read noise, drift, and stuck-at faults."
@@ -156,18 +157,15 @@ scenarios:
         model: gaussian
         sigma_over_mu: 0.35
         resample_each_step: false
-        seed: 101
       c2c_variability:
         enabled: true
         distribution: gaussian
         scale: 0.05
         relative: true
-        seed: 202
       read_noise:
         enabled: true
         mode: relative
         sigma: 0.02
-        seed: 303
       drift:
         enabled: true
         drift_exponent: 0.02
@@ -178,4 +176,3 @@ scenarios:
         enabled: true
         stuck_hrs_fraction: 0.02
         stuck_lrs_fraction: 0.02
-        seed: 404

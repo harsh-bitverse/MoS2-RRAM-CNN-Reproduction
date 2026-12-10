@@ -16,12 +16,12 @@ This module investigates how individual and combined MoS₂ RRAM nonidealities a
 
 ## Mathematical Formulations
 
-- **State Quantization:** $\Delta G_q = \frac{G_{\max} - G_{\min}}{N_{\text{states}} - 1}$, $Q(G) = \text{clip}\!\left(G_{\min} + \text{round}\!\left(\frac{G - G_{\min}}{\Delta G_q}\right)\Delta G_q,\; G_{\min},\; G_{\max}\right)$.
-- **D2D Variability:** Static per-cell factor $m_i \sim \max(0,\, \mathcal{N}(1,\, (\sigma/\mu)^2))$ sampled once at initialization (`resample_each_step=false`), applied as $\text{clip}(G_i \cdot m_i,\, G_{\min},\, G_{\max})$.
-- **C2C Variability:** Applied only on pulsed cells (`pulses > 0`): $G_{\text{c2c}} = \text{clip}(G_{\text{prev}} + \Delta G_{\text{det}}(1 + \text{scale}\cdot\xi),\, G_{\min},\, G_{\max})$ (when `relative=true`).
-- **Read Noise:** Applied transiently to forward weights via `prepare_forward_weights()` without mutating stored `g_pos` / `g_neg`.
+- **State Quantization (Read-Time Finite-State Model):** Stored conductances (`g_pos`, `g_neg`) accumulate sub-bin programming pulses without post-step snapping; during forward readout (`compute_read_conductances`), a temporary tensor view is quantized via $\Delta G_q = \frac{G_{\max} - G_{\min}}{N_{\text{states}} - 1}$, $Q(G) = \text{clip}\!\left(G_{\min} + \text{round}\!\left(\frac{G - G_{\min}}{\Delta G_q}\right)\Delta G_q,\; G_{\min},\; G_{\max}\right)$, preserving stored pulse trajectories and reporting `quantization_rmse_uS`.
+- **D2D Variability:** Static per-cell factor $m_i \sim \max(0,\, \mathcal{N}(1,\, (\sigma/\mu)^2))$ sampled once at initialization (`resample_each_step=false`, default seed `runtime.seed + 1000`), applied as $\text{clip}(G_i \cdot m_i,\, G_{\min},\, G_{\max})$.
+- **C2C Variability:** Applied only on pulsed cells (`pulses > 0`, default seed `runtime.seed + 2000`): $G_{\text{c2c}} = \text{clip}(G_{\text{prev}} + \Delta G_{\text{det}}(1 + \text{scale}\cdot\xi),\, G_{\min},\, G_{\max})$ (when `relative=true`).
+- **Read Noise:** Applied transiently to forward weights via `prepare_forward_weights()` without mutating stored `g_pos` / `g_neg` (default seed `runtime.seed + 3000`).
 - **Conductance Drift:** Power-law decay $G(t) = \text{clip}(G_0 (t / t_0)^{-\nu},\; G_{\min},\; G_{\max})$ with $t, t_0$ in seconds and dimensionless exponent $\nu \ge 0$ (`enabled=false` by default).
-- **Stuck-at Faults:** Fixed cell masks (`STUCK_HRS -> G_min`, `STUCK_LRS -> G_max`) sampled once at initialization and re-enforced after every programming step.
+- **Stuck-at Faults:** Fixed cell masks (`STUCK_HRS -> G_min`, `STUCK_LRS -> G_max`) sampled once at initialization (default seed `runtime.seed + 4000`) and re-enforced after every programming step.
 
 ## Limitations of Available Experimental Data
 

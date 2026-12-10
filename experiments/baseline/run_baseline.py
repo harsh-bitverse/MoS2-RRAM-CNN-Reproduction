@@ -42,6 +42,7 @@ from src.evaluation import (
 )
 from src.utils import (
     PROJECT_ROOT,
+    build_experiment_provenance,
     get_device,
     get_device_info,
     load_merged_configs,
@@ -49,6 +50,7 @@ from src.utils import (
     seed_worker,
     set_seed,
     setup_logger,
+    verify_and_summarize_splits,
 )
 
 DEFAULT_CONFIG_CHAIN = (
@@ -174,6 +176,20 @@ def run_baseline_experiment(
         shuffle=False,
         seed=seed,
     )
+    split_summary = verify_and_summarize_splits(
+        loaders.train_indices,
+        loaders.val_indices,
+        len(train_loader.dataset),
+        len(val_loader.dataset) if val_loader is not None else 0,
+        len(test_loader.dataset),
+        val_fraction=float(cfg.get("data", {}).get("val_fraction", 0.1)),
+    )
+    logger.info(
+        "Verified disjoint dataset splits | train=%d | val=%d | test=%d",
+        split_summary["train_samples"],
+        split_summary["val_samples"],
+        split_summary["test_samples"],
+    )
 
     model = build_cnn_from_config(config=cfg).to(device)
     criterion = build_loss_function(str(train_cfg.get("loss_function", "cross_entropy")))
@@ -231,6 +247,12 @@ def run_baseline_experiment(
     report_text = format_classification_report(eval_summary)
     logger.info("Isolated Test Evaluation:\n%s", report_text)
 
+    provenance = build_experiment_provenance(
+        cfg=cfg,
+        model=model,
+        seed=seed,
+        split_summary=split_summary,
+    )
     metadata = {
         "experiment_name": exp_cfg.get("name", "baseline_cnn"),
         "run_name": run_name,
@@ -246,6 +268,7 @@ def run_baseline_experiment(
             if exp_mode == "smoke_test"
             else "measured_provisional_baseline_not_verified_reproduction"
         ),
+        "provenance": provenance,
     }
 
     table_paths = save_evaluation_outputs(
@@ -326,6 +349,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Optional override for number of training epochs.",
     )
     parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional runtime and training shuffle seed override (keeps split_seed fixed).",
+    )
+    parser.add_argument(
         "--device",
         type=str,
         default=None,
@@ -363,6 +392,10 @@ def main(argv: list[str] | None = None) -> int:
             overrides.setdefault("experiment", {})["run_name"] = args.run_name
         if args.epochs is not None:
             overrides.setdefault("training", {})["epochs"] = args.epochs
+
+    if args.seed is not None:
+        overrides.setdefault("runtime", {})["seed"] = int(args.seed)
+        overrides.setdefault("data", {})["shuffle_seed"] = int(args.seed)
 
     if args.device is not None:
         overrides.setdefault("runtime", {})["device"] = args.device

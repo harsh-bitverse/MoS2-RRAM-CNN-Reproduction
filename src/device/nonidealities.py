@@ -28,6 +28,31 @@ from src.device.weight_mapping import DifferentialWeightMapper
 SUPPORTED_C2C_DISTRIBUTIONS = ("gaussian", "uniform")
 SUPPORTED_READ_NOISE_MODES = ("relative", "absolute")
 
+D2D_SEED_OFFSET = 1000
+C2C_SEED_OFFSET = 2000
+READ_NOISE_SEED_OFFSET = 3000
+STUCK_AT_SEED_OFFSET = 4000
+
+
+def derive_mechanism_seed(
+    explicit_seed: Any,
+    experiment_seed: int | None,
+    offset: int,
+    fallback_seed: int,
+) -> int:
+    """Resolve a mechanism RNG seed cleanly from explicit override or experiment seed.
+
+    Precedence:
+    1. Explicit non-None integer seed supplied by caller/config.
+    2. Deterministic derivation ``experiment_seed + offset`` when ``experiment_seed`` is set.
+    3. Legacy fallback seed (``101/202/303/404``) when neither is given.
+    """
+    if explicit_seed is not None:
+        return int(explicit_seed)
+    if experiment_seed is not None:
+        return int(experiment_seed) + int(offset)
+    return int(fallback_seed)
+
 
 @dataclass(frozen=True)
 class StateQuantizationConfig:
@@ -200,10 +225,34 @@ class NonidealitiesConfig:
         )
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any] | None) -> "NonidealitiesConfig":
-        """Build a validated :class:`NonidealitiesConfig` from a YAML dictionary."""
+    def from_dict(
+        cls,
+        raw: dict[str, Any] | None,
+        *,
+        experiment_seed: int | None = None,
+    ) -> "NonidealitiesConfig":
+        """Build a validated :class:`NonidealitiesConfig` from a YAML dictionary.
+
+        When a mechanism's ``seed`` is ``None``/omitted and ``experiment_seed`` is
+        provided, seeds are derived deterministically via ``experiment_seed + offset``
+        (+1000 D2D, +2000 C2C, +3000 read noise, +4000 stuck-at faults). Explicit
+        non-None seeds override this derivation.
+        """
         if not raw:
-            return cls()
+            return cls(
+                d2d_variability=DeviceVariabilityConfig(
+                    seed=derive_mechanism_seed(None, experiment_seed, D2D_SEED_OFFSET, 101)
+                ),
+                c2c_variability=CycleVariabilityConfig(
+                    seed=derive_mechanism_seed(None, experiment_seed, C2C_SEED_OFFSET, 202)
+                ),
+                read_noise=ReadNoiseConfig(
+                    seed=derive_mechanism_seed(None, experiment_seed, READ_NOISE_SEED_OFFSET, 303)
+                ),
+                stuck_at_faults=StuckAtFaultConfig(
+                    seed=derive_mechanism_seed(None, experiment_seed, STUCK_AT_SEED_OFFSET, 404)
+                ),
+            )
 
         sq = raw.get("state_quantization", {}) or {}
         d2d = raw.get("d2d_variability", {}) or {}
@@ -222,20 +271,26 @@ class NonidealitiesConfig:
                 model=str(d2d.get("model", "gaussian")),
                 sigma_over_mu=float(d2d.get("sigma_over_mu", 0.35)),
                 resample_each_step=bool(d2d.get("resample_each_step", False)),
-                seed=int(d2d.get("seed", 101)),
+                seed=derive_mechanism_seed(
+                    d2d.get("seed"), experiment_seed, D2D_SEED_OFFSET, 101
+                ),
             ),
             c2c_variability=CycleVariabilityConfig(
                 enabled=bool(c2c.get("enabled", False)),
                 distribution=str(c2c.get("distribution", "gaussian")),
                 scale=float(c2c.get("scale", 0.05)),
                 relative=bool(c2c.get("relative", True)),
-                seed=int(c2c.get("seed", 202)),
+                seed=derive_mechanism_seed(
+                    c2c.get("seed"), experiment_seed, C2C_SEED_OFFSET, 202
+                ),
             ),
             read_noise=ReadNoiseConfig(
                 enabled=bool(rn.get("enabled", False)),
                 mode=str(rn.get("mode", "relative")),
                 sigma=float(rn.get("sigma", 0.02)),
-                seed=int(rn.get("seed", 303)),
+                seed=derive_mechanism_seed(
+                    rn.get("seed"), experiment_seed, READ_NOISE_SEED_OFFSET, 303
+                ),
             ),
             drift=DriftConfig(
                 enabled=bool(dr.get("enabled", False)),
@@ -248,7 +303,9 @@ class NonidealitiesConfig:
                 enabled=bool(sf.get("enabled", False)),
                 stuck_hrs_fraction=float(sf.get("stuck_hrs_fraction", 0.0)),
                 stuck_lrs_fraction=float(sf.get("stuck_lrs_fraction", 0.0)),
-                seed=int(sf.get("seed", 404)),
+                seed=derive_mechanism_seed(
+                    sf.get("seed"), experiment_seed, STUCK_AT_SEED_OFFSET, 404
+                ),
             ),
         )
 
@@ -484,15 +541,22 @@ class RRAMNonidealityEngine:
         time_s: float | None = None,
         apply_read_noise: bool = True,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute physical readout conductances (D2D -> drift -> faults -> read noise)."""
-        gp, gn = self.apply_d2d_to_conductances(name, g_pos, g_neg)
+        """Compute temporary readout conductances (quantize -> D2D -> drift -> faults -> read noise).
+
+        Read-time finite-state quantization operates purely on a temporary tensor view
+        so accumulated sub-bin programming updates in ``g_pos`` / ``g_neg`` are never
+        erased during training.
+        """
+        gp = self.quantize_conductance(g_pos)
+        gn = self.quantize_conductance(g_neg)
+        gp, gn = self.apply_d2d_to_conductances(name, gp, gn)
         gp = self.apply_drift(gp, time_s=time_s)
         gn = self.apply_drift(gn, time_s=time_s)
         gp, gn = self.apply_stuck_at_faults(name, gp, gn)
         if apply_read_noise:
             gp = self.apply_read_noise(gp)
             gn = self.apply_read_noise(gn)
-            # Faulty cells remain pinned even on readout if desired; keep read noise on healthy
+            # Faulty cells remain pinned even on readout; keep read noise on healthy cells.
             gp, gn = self.apply_stuck_at_faults(name, gp, gn)
         return gp, gn
 

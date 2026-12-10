@@ -1,6 +1,12 @@
 """Training routines and checkpointing utilities."""
 
-from src.training.checkpoint import load_checkpoint, save_checkpoint
+from src.training.checkpoint import (
+    capture_rng_states,
+    load_checkpoint,
+    restore_rng_states,
+    save_checkpoint,
+)
+from src.training.rram_diagnostics import run_pulse_resolution_diagnostic
 from src.training.rram_trainer import (
     RRAMTrainingResult,
     evaluate_rram_epoch,
@@ -40,6 +46,7 @@ __all__ = [
     "UpdateStepDiagnostics",
     "build_loss_function",
     "build_optimizer",
+    "capture_rng_states",
     "evaluate_epoch",
     "evaluate_rram_epoch",
     "evaluate_rram_model",
@@ -47,6 +54,8 @@ __all__ = [
     "fit_rram",
     "load_checkpoint",
     "load_rram_checkpoint",
+    "restore_rng_states",
+    "run_pulse_resolution_diagnostic",
     "save_checkpoint",
     "save_rram_checkpoint",
     "train_one_epoch",

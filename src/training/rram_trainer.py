@@ -13,6 +13,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from src.evaluation.metrics import EvaluationSummary, evaluate_model
+from src.training.checkpoint import capture_rng_states, restore_rng_states
 from src.training.rram_updater import RRAMWeightUpdater
 from src.training.trainer import (
     SUPPORTED_SELECTION_METRICS,
@@ -44,8 +45,9 @@ def save_rram_checkpoint(
     seed: int,
     best_metric: float | None = None,
     extra: dict[str, Any] | None = None,
+    rng_states: dict[str, Any] | None = None,
 ) -> Path:
-    """Save model weights, RRAM differential conductance states, history, and config."""
+    """Save model weights, RRAM conductance/nonideality states, history, config, and RNG states."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     payload: dict[str, Any] = {
@@ -57,6 +59,8 @@ def save_rram_checkpoint(
         "seed": int(seed),
         "best_metric": best_metric,
     }
+    if rng_states is not None:
+        payload["rng_state"] = rng_states
     if extra:
         payload["extra"] = deepcopy(extra)
     torch.save(payload, target)
@@ -68,8 +72,10 @@ def load_rram_checkpoint(
     model: nn.Module,
     updater: RRAMWeightUpdater | None = None,
     map_location: str | torch.device = "cpu",
+    train_loader: DataLoader | None = None,
+    restore_rng: bool = True,
 ) -> dict[str, Any]:
-    """Load an RRAM training checkpoint into ``model`` and optionally ``updater``."""
+    """Load an RRAM training checkpoint into ``model``, ``updater``, and RNG states."""
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"RRAM checkpoint not found: {source}")
@@ -77,6 +83,8 @@ def load_rram_checkpoint(
     model.load_state_dict(checkpoint["model_state_dict"])
     if updater is not None and "rram_state_dict" in checkpoint:
         updater.load_state_dict(checkpoint["rram_state_dict"])
+    if restore_rng and "rng_state" in checkpoint:
+        restore_rng_states(checkpoint["rng_state"], train_loader=train_loader)
     return checkpoint
 
 
@@ -272,6 +280,8 @@ def fit_rram(
             model=model,
             updater=updater,
             map_location=device,
+            train_loader=train_loader,
+            restore_rng=True,
         )
         start_epoch = int(ckpt["epoch"]) + 1
         loaded_history = ckpt.get("history")
@@ -344,6 +354,7 @@ def fit_rram(
                 "best_epoch": best_epoch,
                 "selection_metric": active_metric,
             }
+            rng_snapshot = capture_rng_states(train_loader)
             if is_best and best_path is not None:
                 save_rram_checkpoint(
                     best_path,
@@ -355,6 +366,7 @@ def fit_rram(
                     seed=seed,
                     best_metric=best_metric,
                     extra=extra_meta,
+                    rng_states=rng_snapshot,
                 )
             if last_path is not None:
                 save_rram_checkpoint(
@@ -367,6 +379,7 @@ def fit_rram(
                     seed=seed,
                     best_metric=best_metric,
                     extra=extra_meta,
+                    rng_states=rng_snapshot,
                 )
 
         if logger is not None:

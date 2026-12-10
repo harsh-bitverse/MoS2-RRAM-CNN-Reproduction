@@ -197,12 +197,14 @@ def create_mnist_dataloaders_from_config(
     idx_dir = resolve_path(paths_cfg.get("mnist_idx_dir", "data/mnist/idx"))
     default_seed = int(runtime_cfg.get("seed", 42))
 
+    raw_q_bits = data_cfg.get("input_quantization_bits", None)
     preprocessor = MNISTPreprocessor(
         image_size=data_cfg.get("image_size", PROVISIONAL_IMAGE_SIZE),
         resize_method=data_cfg.get("resize_method", PROVISIONAL_RESIZE_METHOD),
         normalization=data_cfg.get("normalization", PROVISIONAL_NORMALIZATION),
         norm_mean=float(data_cfg.get("norm_mean", PROVISIONAL_NORM_MEAN)),
         norm_std=float(data_cfg.get("norm_std", PROVISIONAL_NORM_STD)),
+        input_quantization_bits=int(raw_q_bits) if raw_q_bits is not None else None,
     )
 
     return create_mnist_dataloaders(

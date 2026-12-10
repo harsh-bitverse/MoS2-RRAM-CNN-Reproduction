@@ -40,6 +40,10 @@ from src.device.flake_size_analysis import (
     load_flake_comparison_csv,
 )
 from src.device.nonidealities import (
+    C2C_SEED_OFFSET,
+    D2D_SEED_OFFSET,
+    READ_NOISE_SEED_OFFSET,
+    STUCK_AT_SEED_OFFSET,
     SUPPORTED_C2C_DISTRIBUTIONS,
     SUPPORTED_READ_NOISE_MODES,
     CycleVariabilityConfig,
@@ -50,6 +54,7 @@ from src.device.nonidealities import (
     RRAMNonidealityEngine,
     StateQuantizationConfig,
     StuckAtFaultConfig,
+    derive_mechanism_seed,
 )
 from src.device.weight_mapping import (
     DifferentialWeightMapper,
@@ -59,7 +64,9 @@ from src.device.weight_mapping import (
 __all__ = [
     "ALLOWED_EVIDENCE_STATUSES",
     "ALLOWED_EXPERIMENTAL_STATUSES",
+    "C2C_SEED_OFFSET",
     "CycleVariabilityConfig",
+    "D2D_SEED_OFFSET",
     "DEFAULT_DEVICE_DATA_DIR",
     "DEFAULT_FIG4E_CSV",
     "DEFAULT_FLAKE_COMPARISON_CSV",
@@ -73,12 +80,14 @@ __all__ = [
     "LinearBranchFit",
     "NonidealitiesConfig",
     "NonlinearDeviceFit",
+    "READ_NOISE_SEED_OFFSET",
     "REQUIRED_CSV_COLUMNS",
     "REQUIRED_FLAKE_CSV_COLUMNS",
     "RRAMConductanceConfig",
     "RRAMConductanceModel",
     "RRAMNonidealityEngine",
     "ReadNoiseConfig",
+    "STUCK_AT_SEED_OFFSET",
     "SUPPORTED_C2C_DISTRIBUTIONS",
     "SUPPORTED_DIRECTIONS",
     "SUPPORTED_FLAKE_SIZES_UM",
@@ -93,6 +102,7 @@ __all__ = [
     "compute_normal_summary_ci",
     "compute_r2",
     "compute_rmse",
+    "derive_mechanism_seed",
     "describe_flake_availability",
     "fit_linear_branch",
     "fit_nonlinear_pd",

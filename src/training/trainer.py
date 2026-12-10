@@ -11,7 +11,11 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from src.training.checkpoint import load_checkpoint, save_checkpoint
+from src.training.checkpoint import (
+    capture_rng_states,
+    load_checkpoint,
+    save_checkpoint,
+)
 
 SUPPORTED_LOSSES = ("cross_entropy",)
 SUPPORTED_OPTIMIZERS = ("adam", "sgd")
@@ -215,6 +219,8 @@ def fit(
             model=model,
             optimizer=optimizer,
             map_location=device,
+            train_loader=train_loader,
+            restore_rng=True,
         )
         start_epoch = int(ckpt["epoch"]) + 1
         loaded_history = ckpt.get("history")
@@ -282,6 +288,7 @@ def fit(
                 "best_epoch": best_epoch,
                 "selection_metric": active_metric,
             }
+            rng_snapshot = capture_rng_states(train_loader)
             if is_best and best_path is not None:
                 save_checkpoint(
                     best_path,
@@ -293,6 +300,7 @@ def fit(
                     seed=seed,
                     best_metric=best_metric,
                     extra=extra_meta,
+                    rng_states=rng_snapshot,
                 )
             if last_path is not None:
                 save_checkpoint(
@@ -305,6 +313,7 @@ def fit(
                     seed=seed,
                     best_metric=best_metric,
                     extra=extra_meta,
+                    rng_states=rng_snapshot,
                 )
 
         if logger is not None:

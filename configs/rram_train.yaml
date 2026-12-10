@@ -26,6 +26,9 @@ rram_mapping:
   w_max: 1.0
   # SI Note II reports 16 discrete conductance states for CNN simulation (null = continuous)
   num_states: 16
+  # Optional signed symmetric kernel bit resolution (null = disabled; SI Note II uses 4-bit).
+  # Distinct from physical 16-state device conductance discretization.
+  kernel_quantization_bits: null
 
 rram_update:
   # Provisional pulse-update hyperparameters (not specified in SI Note II)

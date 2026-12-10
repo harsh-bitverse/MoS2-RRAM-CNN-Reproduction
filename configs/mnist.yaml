@@ -24,6 +24,10 @@ data:
   norm_mean: 0.1307
   norm_std: 0.3081
 
+  # Optional uniform input bit precision (null = disabled; SI Note II uses 3-bit input).
+  # Models finite pixel bit resolution only; does NOT implement unprinted PWM circuitry.
+  input_quantization_bits: null
+
   # Provisional split policy (paper train/validation split is TBD).
   # Validation indices are drawn exclusively from the 60,000 training split;
   # the 10,000 test samples remain strictly isolated.

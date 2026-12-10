@@ -1,0 +1,67 @@
+# Canonical 28x28 RRAM Nonidealities Study Configuration (Phase B).
+#
+# Combines:
+#   - Canonical Split: 50,000 train / 10,000 val / 10,000 test (val_fraction = 1/6)
+#   - Canonical 28x28 Architecture: Conv(1->5, 7x7) -> MaxPool(2,2) -> Flatten(605) -> FC(30) -> FC(10)
+#   - Initial calibrated diagnostic RRAM update settings: w_max=0.5, lr=0.5, stochastic
+#   - Read-time 16-state finite conductance quantization (preserves stored pulse updates)
+#   - Deterministic per-mechanism seeds derived from runtime.seed (+1000..+4000)
+
+experiment:
+  name: canonical_nonidealities_28
+  run_name: canon28_nonidealities
+  mode: full
+  classification: extension
+
+data:
+  image_size: 28
+  resize_method: bilinear
+  normalization: zero_one
+  input_quantization_bits: null
+  val_fraction: 0.16666666666666666
+  split_seed: 42
+  shuffle_seed: 42
+  batch_size: 64
+  shuffle_train: true
+
+model:
+  name: mos2_baseline_cnn
+  in_channels: 1
+  input_size: 28
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+  pooling_type: max
+  pool_kernel_size: 2
+  pool_stride: 2
+  fc_hidden_dim: 30
+  fc_activation: relu
+  fc_bias: true
+  num_classes: 10
+
+rram_mapping:
+  mapping_mode: differential_symmetric
+  w_max: 0.5
+  num_states: 16
+  kernel_quantization_bits: null
+
+rram_update:
+  learning_rate: 0.5
+  pulse_quantization: stochastic
+  max_pulses_per_step: 20
+  quantize_conductance_states: false
+  map_biases: false
+
+training:
+  epochs: 100
+  loss_function: cross_entropy
+  selection_metric: val_accuracy
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null

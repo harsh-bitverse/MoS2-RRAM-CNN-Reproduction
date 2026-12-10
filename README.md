@@ -4,7 +4,7 @@
 
 This repository hosts a scientific research reproduction and extension project on **MoS₂-based analog resistive random-access memory (RRAM)** for memory-based (in-memory / neuromorphic) computing, evaluated through convolutional neural network (CNN) training on the MNIST handwritten digit classification benchmark.
 
-> **Status:** **Modules 1–8 complete** (base utilities, MNIST IDX pipeline, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/model, RRAM-constrained CNN training, modular RRAM nonidealities, and MoS₂ flake-size comparative analysis). Full 100-epoch training runs and sweeps are configured for execution on the laboratory workstation.
+> **Status:** **Modules 1–8 + Phase B Pre-Flight complete** (base utilities, MNIST IDX pipeline with optional 3-bit input quantization, configurable CNN, ideal FP32 baseline, MoS₂ RRAM experimental data/model, RRAM-constrained CNN training with optional 4-bit kernel resolution, modular read-time RRAM nonidealities with deterministic seed offsets, MoS₂ flake-size comparative analysis, and canonical `50k/10k/10k` experiment configurations). Full 100-epoch training runs and sweeps are configured for execution on the laboratory workstation; see [docs/PHASE_B_PREFLIGHT.md](docs/PHASE_B_PREFLIGHT.md).
 
 ## Project Stages
 

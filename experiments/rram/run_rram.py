@@ -28,7 +28,6 @@ from src.device import (
     WeightMappingConfig,
 )
 from src.evaluation import (
-    evaluate_model,
     format_classification_report,
     plot_accuracy_curve,
     plot_confusion_matrix,
@@ -40,11 +39,13 @@ from src.training import (
     PulseUpdateConfig,
     RRAMWeightUpdater,
     build_loss_function,
+    evaluate_rram_model,
     fit_rram,
     load_rram_checkpoint,
 )
 from src.utils import (
     PROJECT_ROOT,
+    build_experiment_provenance,
     get_device,
     get_device_info,
     load_merged_configs,
@@ -52,6 +53,7 @@ from src.utils import (
     seed_worker,
     set_seed,
     setup_logger,
+    verify_and_summarize_splits,
 )
 
 DEFAULT_RRAM_CONFIG_CHAIN = (
@@ -111,12 +113,16 @@ def build_rram_components_from_config(
     conductance_model = RRAMConductanceModel(conductance_cfg)
 
     raw_states = mapping_cfg.get("num_states", 16)
+    raw_kernel_bits = mapping_cfg.get("kernel_quantization_bits", None)
     weight_map_cfg = WeightMappingConfig(
         g_min=conductance_cfg.g_min,
         g_max=conductance_cfg.g_max,
         w_max=float(mapping_cfg.get("w_max", 1.0)),
         num_states=int(raw_states) if raw_states is not None else None,
         mapping_mode=str(mapping_cfg.get("mapping_mode", "differential_symmetric")),
+        kernel_quantization_bits=(
+            int(raw_kernel_bits) if raw_kernel_bits is not None else None
+        ),
     )
     mapper = DifferentialWeightMapper(weight_map_cfg)
 
@@ -230,6 +236,20 @@ def run_rram_experiment(
         shuffle=False,
         seed=seed,
     )
+    split_summary = verify_and_summarize_splits(
+        loaders.train_indices,
+        loaders.val_indices,
+        len(train_loader.dataset),
+        len(val_loader.dataset) if val_loader is not None else 0,
+        len(test_loader.dataset),
+        val_fraction=float(cfg.get("data", {}).get("val_fraction", 0.1)),
+    )
+    logger.info(
+        "Verified disjoint dataset splits | train=%d | val=%d | test=%d",
+        split_summary["train_samples"],
+        split_summary["val_samples"],
+        split_summary["test_samples"],
+    )
 
     model = build_cnn_from_config(config=cfg).to(device)
     criterion = build_loss_function(str(train_cfg.get("loss_function", "cross_entropy")))
@@ -271,10 +291,11 @@ def run_rram_experiment(
             train_result.best_metric_value,
         )
 
-    eval_summary = evaluate_model(
+    eval_summary = evaluate_rram_model(
         model=model,
         test_loader=test_loader,
         criterion=criterion,
+        updater=updater,
         device=device,
         num_classes=int(cfg.get("model", {}).get("num_classes", 10)),
         num_prediction_samples=int(eval_cfg.get("num_prediction_samples", 16)),
@@ -285,6 +306,15 @@ def run_rram_experiment(
         format_classification_report(eval_summary),
     )
 
+    provenance = build_experiment_provenance(
+        cfg=cfg,
+        model=model,
+        seed=seed,
+        split_summary=split_summary,
+        device_model=conductance_model,
+        weight_mapper=mapper,
+        updater=updater,
+    )
     metadata = {
         "experiment_name": exp_cfg.get("name", "rram_cnn_0_48um"),
         "run_name": run_name,
@@ -299,6 +329,7 @@ def run_rram_experiment(
         "alpha_p": conductance_model.config.alpha_p,
         "alpha_d": conductance_model.config.alpha_d,
         "num_states": mapper.config.num_states,
+        "kernel_quantization_bits": mapper.config.kernel_quantization_bits,
         "pulse_quantization": updater.config.pulse_quantization,
         "best_epoch": train_result.best_epoch,
         "best_selection_metric": train_result.best_metric_name,
@@ -309,6 +340,7 @@ def run_rram_experiment(
             if exp_mode == "smoke_test"
             else "measured_provisional_rram_not_verified_reproduction"
         ),
+        "provenance": provenance,
     }
 
     table_paths = save_evaluation_outputs(
@@ -369,6 +401,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--run-name", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--device", type=str, default=None)
     parser.add_argument("--resume", type=Path, default=None)
     return parser.parse_args(argv)
@@ -397,6 +430,10 @@ def main(argv: list[str] | None = None) -> int:
             overrides.setdefault("experiment", {})["run_name"] = args.run_name
         if args.epochs is not None:
             overrides.setdefault("training", {})["epochs"] = args.epochs
+
+    if args.seed is not None:
+        overrides.setdefault("runtime", {})["seed"] = int(args.seed)
+        overrides.setdefault("data", {})["shuffle_seed"] = int(args.seed)
 
     if args.device is not None:
         overrides.setdefault("runtime", {})["device"] = args.device

@@ -36,6 +36,55 @@ PROVISIONAL_RESIZE_METHOD = "bilinear"
 PROVISIONAL_NORMALIZATION = "zero_one"
 PROVISIONAL_NORM_MEAN = 0.1307
 PROVISIONAL_NORM_STD = 0.3081
+PROVISIONAL_INPUT_QUANTIZATION_BITS: int | None = None
+
+
+def quantize_input_tensor(
+    tensor: torch.Tensor,
+    bits: int,
+    *,
+    normalization: str = "zero_one",
+    norm_mean: float = PROVISIONAL_NORM_MEAN,
+    norm_std: float = PROVISIONAL_NORM_STD,
+) -> torch.Tensor:
+    """Uniformly quantize a preprocessed image tensor to ``bits`` precision.
+
+    Note:
+        This models finite input amplitude resolution (e.g., 3-bit = 8 levels
+        over ``[0, 1]``). It does NOT claim to reproduce the unprinted PWM peripheral
+        circuitry referenced in Supplementary Note II (Refs. 6-7).
+    """
+    if bits < 1 or bits > 8:
+        raise ValueError(f"input_quantization_bits must be in [1, 8], got {bits}.")
+    levels = float((1 << bits) - 1)
+    norm_key = normalization.strip().lower()
+    if norm_key == "zero_one":
+        return torch.round(torch.clamp(tensor, 0.0, 1.0) * levels) / levels
+    if norm_key == "none":
+        scaled = torch.clamp(tensor, 0.0, 255.0) / 255.0
+        return (torch.round(scaled * levels) / levels) * 255.0
+    if norm_key == "neg_one_one":
+        scaled = torch.clamp((tensor + 1.0) * 0.5, 0.0, 1.0)
+        return (torch.round(scaled * levels) / levels) * 2.0 - 1.0
+    if norm_key == "standardize":
+        scaled = torch.clamp((tensor * norm_std) + norm_mean, 0.0, 1.0)
+        q_unit = torch.round(scaled * levels) / levels
+        return (q_unit - norm_mean) / norm_std
+    raise ValueError(
+        f"Unsupported normalization={normalization!r}. Supported: {SUPPORTED_NORMALIZATIONS}."
+    )
+
+
+def compute_input_quantization_error(
+    continuous_tensor: torch.Tensor,
+    quantized_tensor: torch.Tensor,
+) -> dict[str, float]:
+    """Compute RMSE and max absolute quantization error for quantized inputs."""
+    diff = torch.abs(quantized_tensor.float() - continuous_tensor.float())
+    return {
+        "input_quantization_rmse": float(torch.sqrt(torch.mean(diff ** 2)).item()),
+        "input_quantization_max_error": float(diff.max().item()) if diff.numel() > 0 else 0.0,
+    }
 
 
 def _normalize_image_size(image_size: int | tuple[int, int]) -> int:
@@ -71,6 +120,9 @@ class MNISTPreprocessor:
             - ``"standardize"``: ``(x / 255.0 - norm_mean) / norm_std``.
         norm_mean: Mean used when ``normalization == "standardize"``.
         norm_std: Standard deviation used when ``normalization == "standardize"``.
+        input_quantization_bits: Optional integer bit precision in ``[1, 8]``
+            (e.g., ``3`` for SI Note II 3-bit input resolution). ``None`` disables
+            quantization (default).
     """
 
     image_size: int = PROVISIONAL_IMAGE_SIZE
@@ -78,6 +130,7 @@ class MNISTPreprocessor:
     normalization: str = PROVISIONAL_NORMALIZATION
     norm_mean: float = PROVISIONAL_NORM_MEAN
     norm_std: float = PROVISIONAL_NORM_STD
+    input_quantization_bits: int | None = PROVISIONAL_INPUT_QUANTIZATION_BITS
 
     def __post_init__(self) -> None:
         validated_size = _normalize_image_size(self.image_size)
@@ -101,6 +154,14 @@ class MNISTPreprocessor:
 
         if norm == "standardize" and self.norm_std <= 0.0:
             raise ValueError(f"norm_std must be > 0, got {self.norm_std}.")
+
+        if self.input_quantization_bits is not None:
+            bits = int(self.input_quantization_bits)
+            if bits < 1 or bits > 8:
+                raise ValueError(
+                    f"input_quantization_bits must be in [1, 8], got {bits}."
+                )
+            object.__setattr__(self, "input_quantization_bits", bits)
 
     def _resize(self, tensor: torch.Tensor) -> torch.Tensor:
         """Resize a ``(1, H, W)`` float32 tensor if ``image_size`` differs."""
@@ -144,6 +205,25 @@ class MNISTPreprocessor:
         # "standardize"
         return ((tensor / 255.0) - self.norm_mean) / self.norm_std
 
+    def measure_quantization_error(self, image: np.ndarray) -> dict[str, float]:
+        """Measure input quantization RMSE/max error on a raw ``(28, 28)`` image."""
+        if image.ndim != 2:
+            raise ValueError(f"Expected 2D image array, got shape {image.shape}.")
+        tensor = torch.from_numpy(np.ascontiguousarray(image)).unsqueeze(0).to(
+            dtype=torch.float32
+        )
+        tensor = self._normalize(self._resize(tensor))
+        if self.input_quantization_bits is None:
+            return {"input_quantization_rmse": 0.0, "input_quantization_max_error": 0.0}
+        quantized = quantize_input_tensor(
+            tensor,
+            self.input_quantization_bits,
+            normalization=self.normalization,
+            norm_mean=self.norm_mean,
+            norm_std=self.norm_std,
+        )
+        return compute_input_quantization_error(tensor, quantized)
+
     def __call__(self, image: np.ndarray) -> torch.Tensor:
         """Convert a ``(28, 28)`` uint8 NumPy image to ``(1, S, S)`` float32."""
         if image.ndim != 2:
@@ -152,4 +232,13 @@ class MNISTPreprocessor:
             dtype=torch.float32
         )
         tensor = self._resize(tensor)
-        return self._normalize(tensor)
+        tensor = self._normalize(tensor)
+        if self.input_quantization_bits is not None:
+            tensor = quantize_input_tensor(
+                tensor,
+                self.input_quantization_bits,
+                normalization=self.normalization,
+                norm_mean=self.norm_mean,
+                norm_std=self.norm_std,
+            )
+        return tensor

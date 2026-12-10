@@ -1,0 +1,68 @@
+# Canonical 28x28 Discrete Stochastic RRAM Configuration (Phase B).
+#
+# Reconciles SI Table I Row 2 (FC: 30x605 via 28x28 + MaxPool 2x2) with the
+# fitted 0.48 um Fig. 4e MoS2 conductance model using stochastic integer pulses.
+# Note: w_max=0.5, learning_rate=0.5 are an initial calibrated diagnostic setting.
+
+experiment:
+  name: canonical_rram_28_discrete
+  run_name: canon28_rram_discrete
+  mode: full
+  classification: reproduction_attempt
+
+data:
+  image_size: 28
+  resize_method: bilinear
+  normalization: zero_one
+  input_quantization_bits: null
+  val_fraction: 0.16666666666666666
+  split_seed: 42
+  shuffle_seed: 42
+  batch_size: 64
+  shuffle_train: true
+
+model:
+  name: mos2_baseline_cnn
+  in_channels: 1
+  input_size: 28
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+  pooling_type: max
+  pool_kernel_size: 2
+  pool_stride: 2
+  fc_hidden_dim: 30
+  fc_activation: relu
+  fc_bias: true
+  num_classes: 10
+
+rram_mapping:
+  mapping_mode: differential_symmetric
+  w_max: 0.5
+  num_states: 16
+  kernel_quantization_bits: null
+
+rram_update:
+  # Initial calibrated diagnostic setting (not a validated final paper value)
+  learning_rate: 0.5
+  pulse_quantization: stochastic
+  max_pulses_per_step: 20
+  quantize_conductance_states: false
+  map_biases: false
+
+training:
+  epochs: 100
+  loss_function: cross_entropy
+  selection_metric: val_accuracy
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+evaluation:
+  num_prediction_samples: 16

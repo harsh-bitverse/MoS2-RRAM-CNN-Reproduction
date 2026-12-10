@@ -92,6 +92,8 @@ class TestIndividualNonidealities(unittest.TestCase):
             state_quantization=StateQuantizationConfig(enabled=True, num_states=16)
         )
         m = nn.Linear(4, 2, bias=False)
+        with torch.no_grad():
+            m.weight.fill_(0.05)  # Intermediate weight between discrete 16-state levels
         u = RRAMWeightUpdater(
             m,
             cond,
@@ -99,15 +101,55 @@ class TestIndividualNonidealities(unittest.TestCase):
             PulseUpdateConfig(learning_rate=0.5, pulse_quantization="round"),
             nonidealities=nonid,
         )
-        # Stored conductances must lie exactly on the 16 discrete levels
+        # 1. Read-time forward weights are quantized onto the 16 discrete conductance levels,
+        #    while stored conductances retain unquantized continuous target values.
+        gp_view, gn_view = u.nonideality_engine.compute_read_conductances(
+            "weight", u.g_pos["weight"], u.g_neg["weight"], apply_read_noise=False
+        )
         step = (cond.config.g_max - cond.config.g_min) / 15.0
-        levels = torch.round((u.g_pos["weight"] - cond.config.g_min) / step)
+        levels = torch.round((gp_view - cond.config.g_min) / step)
         expected = cond.config.g_min + levels * step
-        self.assertTrue(torch.allclose(u.g_pos["weight"], expected, atol=1e-5))
+        self.assertTrue(torch.allclose(gp_view, expected, atol=1e-5))
+        self.assertFalse(torch.allclose(u.g_pos["weight"], expected, atol=1e-4))
+        self.assertTrue(
+            torch.allclose(
+                m.weight.data,
+                mapper.conductance_to_weight(gp_view, gn_view),
+                atol=1e-6,
+            )
+        )
 
+        # 2. Quantization error diagnostics reflect non-zero gap between stored and 16-state read
         diags = u.collect_nonideality_diagnostics()
-        self.assertAlmostEqual(diags["quantization_rmse_uS"], 0.0, places=5)
-        self.assertAlmostEqual(diags["effective_weight_rmse"], 0.0, places=5)
+        self.assertGreater(diags["quantization_rmse_uS"], 0.0)
+        self.assertGreater(diags["effective_weight_rmse"], 0.0)
+
+        # 3. A single sub-bin pulse changes stored conductance and repeated pulses accumulate
+        gp_before = u.g_pos["weight"].clone()
+        gn_before = u.g_neg["weight"].clone()
+        single_step = u.conductance_model.step(gp_before, "potentiation", 1.0) - gp_before
+        self.assertLess(float(single_step.abs().max().item()), 0.5 * step)
+
+        # Force exactly 1 pulse via gradient sized for n_cont ~= 1.0
+        avg_dg = cond.config.dynamic_range * 0.5 * ((1.0 / 50.0) + (1.0 / 51.0))
+        grad_one_pulse = -(2.0 * avg_dg) / (mapper.config.gamma * u.config.learning_rate)
+        m.weight.grad = torch.full_like(m.weight, grad_one_pulse)
+        u.step()
+        delta_1 = u.g_pos["weight"] - gp_before
+        self.assertTrue(bool(torch.all(delta_1 > 0.0)))
+        self.assertTrue(bool(torch.all(u.g_neg["weight"] < gn_before)))
+
+        m.weight.grad = torch.full_like(m.weight, grad_one_pulse)
+        u.step()
+        delta_2 = u.g_pos["weight"] - gp_before
+        self.assertTrue(bool(torch.all(delta_2 > delta_1)))
+
+        # 4. Reading with prepare_forward_weights must not mutate stored conductances
+        stored_gp_after = u.g_pos["weight"].clone()
+        stored_gn_after = u.g_neg["weight"].clone()
+        u.prepare_forward_weights(apply_read_noise=False)
+        self.assertTrue(torch.equal(u.g_pos["weight"], stored_gp_after))
+        self.assertTrue(torch.equal(u.g_neg["weight"], stored_gn_after))
 
     def test_d2d_variability_fixed_after_init_and_reproducible(self) -> None:
         cond, mapper = _base_device_and_mapper()
