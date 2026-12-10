@@ -169,3 +169,35 @@ No test-set leakage occurred: test samples (`10,000`) were isolated throughout t
 1. **Proceed with seeds `43` and `44`** on both C1 (`28×28`) and C2 (`14×14`) upon explicit approval to establish 3-seed mean ± std baseline distributions (`50k/10k/10k`, 100 epochs).
 2. *(Optional non-blocking optimization for later phases)*: Keep `configs/` untouched for C1/C2 seed consistency (`bilinear` on-the-fly CPU resize), so runtime comparisons stay apples-to-apples (~25 min for `28×28`, ~37 min for `14×14` per seed).
 3. Do not begin Phase D (RRAM training runs) until the remaining baseline seeds (`43`, `44`) and SGD comparator (if requested) are approved.
+
+---
+
+## 11. Multi-Seed Completion Update (Seeds 42, 43, and 44)
+
+*Added after completing the four sequential multi-seed runs (`canon28_adam_s43`, `canon14_adam_s43`, `canon28_adam_s44`, `canon14_adam_s44`) at commit `481cf5a`, preserving all original Seed-42 sections (`Sections 1–10`) verbatim.*
+
+All `±` standard deviations below report **sample standard deviation (`ddof = 1`, divisor `N - 1 = 2`)** across `N = 3` seeds. With `N = 3`, **no formal statistical significance is claimed**. Detailed per-class, confusion-pair, calibration, and runtime-span analyses are documented in [`PHASE_C_MULTI_SEED_ANALYSIS.md`](PHASE_C_MULTI_SEED_ANALYSIS.md).
+
+### Consolidated Six-Run Baseline Table
+
+| Run | Architecture | Seed (`split`) | Params | Best Epoch | Best Val Acc | Test Acc (`best.pt`) | Test Loss | Macro F1 | Weighted F1 | Process Runtime (s) | Log Train / Total Span (s) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `canon28_adam_s42` | `28×28` (`605→30→10`) | `42` (`42`) | `18,740` | `68` | `98.61%` | `98.35%` | `0.115504` | `0.9834` | `0.9835` | `1,478.53` | `1,466 / 1,468` |
+| `canon28_adam_s43` | `28×28` (`605→30→10`) | `43` (`42`) | `18,740` | `15` | `98.55%` | `98.39%` | `0.052220` | `0.9839` | `0.9839` | `483.53` | `476 / 477` |
+| `canon28_adam_s44` | `28×28` (`605→30→10`) | `44` (`42`) | `18,740` | `76` | `98.58%` | `98.44%` | `0.094822` | `0.9843` | `0.9844` | `488.02` | `480 / 480` |
+| `canon14_adam_s42` | `14×14` (`80→30→10`) | `42` (`42`) | `2,990` | `75` | `97.60%` | `97.53%` | `0.089842` | `0.9751` | `0.9753` | `2,208.32` | `2,200 / 2,201` |
+| `canon14_adam_s43` | `14×14` (`80→30→10`) | `43` (`42`) | `2,990` | `76` | `97.96%` | `98.08%` | `0.066866` | `0.9807` | `0.9808` | `579.99` | `571 / 572` |
+| `canon14_adam_s44` | `14×14` (`80→30→10`) | `44` (`42`) | `2,990` | `72` | `97.82%` | `97.75%` | `0.077463` | `0.9772` | `0.9775` | `571.90` | `563 / 564` |
+
+### Architecture-Level Comparison (`N = 3`, Mean ± Sample SD `ddof = 1`)
+
+| Metric | `28×28` (`18,740` params) | `14×14` (`2,990` params) | Paired Gap (`28×28 − 14×14`) |
+|---|---|---|---|
+| **Test Accuracy** | **`98.39% ± 0.05%`** | **`97.79% ± 0.28%`** | **`+0.61 ± 0.27 pp`** |
+| **Best Validation Accuracy** | **`98.58% ± 0.03%`** | **`97.79% ± 0.18%`** | **`+0.79 ± 0.21 pp`** |
+| **Test Loss (`best.pt`)** | `0.087515 ± 0.032268` | `0.078057 ± 0.011500` | `+0.009459 ± 0.021287` |
+| **Best Validation Epoch** | `53.0 ± 33.2` | `74.3 ± 2.1` | `-21.3` epochs |
+| **Process Runtime (s)** | `816.69 ± 573.17` | `1,120.07 ± 942.46` | `-303.38 s` |
+| **Log Train Span (s)** | `807.3 ± 570.4` | `1,111.3 ± 942.8` | `-304.0 s` |
+
+Phase C ideal baselines are now complete across seeds `42`, `43`, and `44`. Awaiting explicit approval before starting Phase D.
