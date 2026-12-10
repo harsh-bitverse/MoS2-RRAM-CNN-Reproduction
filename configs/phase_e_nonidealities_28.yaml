@@ -1,0 +1,193 @@
+# Phase E Controlled Nonidealities Experiment Configuration (28x28, 0.48 um MoS2).
+#
+# Preserves configs/canonical_nonidealities_28.yaml and configs/rram_nonidealities.yaml
+# untouched while defining the complete 11-scenario Phase E matrix:
+#   - Batch E1 (Paper/SI settings): ideal_rram_reference, finite_states_16,
+#     d2d_variability_si_0_35, si_16states_plus_d2d
+#   - Batch E2 (Exploratory mechanisms): c2c_variability_exploratory,
+#     read_noise_exploratory, conductance_drift_exploratory, stuck_at_hrs_only_2pct,
+#     stuck_at_lrs_only_2pct, stuck_at_faults_exploratory
+#   - Batch E3 (Combined stress test): combined_nonidealities_exploratory
+#
+# Provenance:
+#   - Architecture: 28x28 -> Conv(1->5, 7x7) -> MaxPool(2,2) -> Flatten(605) -> FC(30) -> FC(10)
+#   - Split: 50,000 train / 10,000 val / 10,000 isolated test (split_seed = 42, val_fraction = 1/6)
+#   - Device: fitted 0.48 um Fig. 4e MoS2 conductance model (alpha_p=-0.7216, alpha_d=0.4280)
+#   - Update rule: Phase B calibrated diagnostic (w_max=0.5, lr=0.5, stochastic pulses)
+
+experiment:
+  name: phase_e_nonidealities_28
+  run_name: canon28_nonid_s42
+  mode: full
+  classification: extension
+
+data:
+  image_size: 28
+  resize_method: bilinear
+  normalization: zero_one
+  input_quantization_bits: null
+  val_fraction: 0.16666666666666666
+  split_seed: 42
+  shuffle_seed: 42
+  batch_size: 64
+  shuffle_train: true
+
+model:
+  name: mos2_baseline_cnn
+  in_channels: 1
+  input_size: 28
+  conv_out_channels: 5
+  conv_kernel_size: 7
+  conv_stride: 1
+  conv_padding: 0
+  conv_activation: relu
+  conv_bias: true
+  pooling_type: max
+  pool_kernel_size: 2
+  pool_stride: 2
+  fc_hidden_dim: 30
+  fc_activation: relu
+  fc_bias: true
+  num_classes: 10
+
+rram_mapping:
+  mapping_mode: differential_symmetric
+  w_max: 0.5
+  num_states: 16
+  kernel_quantization_bits: null
+
+rram_update:
+  learning_rate: 0.5
+  pulse_quantization: stochastic
+  max_pulses_per_step: 20
+  quantize_conductance_states: false
+  map_biases: false
+
+training:
+  epochs: 100
+  loss_function: cross_entropy
+  selection_metric: val_accuracy
+  subset_train_samples: null
+  subset_val_samples: null
+  subset_test_samples: null
+  max_train_batches: null
+  max_val_batches: null
+  max_test_batches: null
+
+scenarios:
+  # --- Batch E1: Paper / Supplementary Information settings ---
+  ideal_rram_reference:
+    description: "Clean 0.48 um MoS2 RRAM reference with all Module 7 nonidealities disabled."
+    nonidealities: {}
+
+  finite_states_16:
+    description: "SI Note II (p. 22) 16-state discrete read-time conductance quantization."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+
+  d2d_variability_si_0_35:
+    description: "SI Note II (p. 23) worst-case 0.48 um D2D Gaussian variation (sigma/mu = 0.35, fixed at init)."
+    nonidealities:
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+
+  si_16states_plus_d2d:
+    description: "Combined SI Note II simulation settings: 16-state read quantization + D2D sigma/mu = 0.35."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+
+  # --- Batch E2: Exploratory device-nonideality mechanisms ---
+  c2c_variability_exploratory:
+    description: "Exploratory cycle-to-cycle Gaussian programming variation (scale=0.05, relative=true)."
+    nonidealities:
+      c2c_variability:
+        enabled: true
+        distribution: gaussian
+        scale: 0.05
+        relative: true
+
+  read_noise_exploratory:
+    description: "Exploratory transient relative forward-pass read noise (sigma=0.02)."
+    nonidealities:
+      read_noise:
+        enabled: true
+        mode: relative
+        sigma: 0.02
+
+  conductance_drift_exploratory:
+    description: "Exploratory global-clock power-law drift stress test (nu=0.02, 10 s/step; NOT a validated per-cell retention model)."
+    nonidealities:
+      drift:
+        enabled: true
+        drift_exponent: 0.02
+        t0_s: 1.0
+        time_per_step_s: 10.0
+        initial_elapsed_s: 1.0
+
+  stuck_at_hrs_only_2pct:
+    description: "Exploratory stuck-at-HRS faults only (2% cells pinned to G_min at initialization)."
+    nonidealities:
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.02
+        stuck_lrs_fraction: 0.0
+
+  stuck_at_lrs_only_2pct:
+    description: "Exploratory stuck-at-LRS faults only (2% cells pinned to G_max at initialization)."
+    nonidealities:
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.0
+        stuck_lrs_fraction: 0.02
+
+  stuck_at_faults_exploratory:
+    description: "Exploratory combined stuck-at faults (2% HRS + 2% LRS fixed at initialization)."
+    nonidealities:
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.02
+        stuck_lrs_fraction: 0.02
+
+  # --- Batch E3: All mechanisms combined ---
+  combined_nonidealities_exploratory:
+    description: "Combined SI settings + exploratory C2C, read noise, global-clock drift, and 2% HRS + 2% LRS stuck-at faults."
+    nonidealities:
+      state_quantization:
+        enabled: true
+        num_states: 16
+      d2d_variability:
+        enabled: true
+        model: gaussian
+        sigma_over_mu: 0.35
+        resample_each_step: false
+      c2c_variability:
+        enabled: true
+        distribution: gaussian
+        scale: 0.05
+        relative: true
+      read_noise:
+        enabled: true
+        mode: relative
+        sigma: 0.02
+      drift:
+        enabled: true
+        drift_exponent: 0.02
+        t0_s: 1.0
+        time_per_step_s: 10.0
+        initial_elapsed_s: 1.0
+      stuck_at_faults:
+        enabled: true
+        stuck_hrs_fraction: 0.02
+        stuck_lrs_fraction: 0.02

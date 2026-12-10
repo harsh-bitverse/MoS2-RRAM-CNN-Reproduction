@@ -178,3 +178,14 @@ For any `--run-name <rn>` and scenario `<sc>`:
 3. **Global drift clock interpretation:** Because `elapsed_time_s` increments per minibatch (`~782,000 s` at Ep `100`), drift acts globally across both branches rather than resetting on cell re-programming.
 4. **Isolated HRS vs. LRS faults & Phase D `14×14` coverage:** Whether to add isolated `2% HRS` / `2% LRS` runs alongside `stuck_at_faults_exploratory` (and whether to keep Phase E strictly `28×28` vs. adding a `canonical_nonidealities_14.yaml` later) requires explicit approval before Stage 2.
 5. **No post-training inference-only mode:** If inference-only degradation of Phase D `D4 best.pt` is desired in addition to nonideality-aware retraining, that would require an explicit small inference-evaluation extension before execution.
+
+---
+
+## 15. Stage 2 Approved Configuration & Batch Structure (`configs/phase_e_nonidealities_28.yaml`)
+
+Following Stage 1 review, [`configs/phase_e_nonidealities_28.yaml`](../../configs/phase_e_nonidealities_28.yaml) preserves `canonical_nonidealities_28.yaml` and `rram_nonidealities.yaml` untouched while defining the complete 11-scenario matrix across three gated execution batches (`seed = 42`, `split_seed = 42`, `28×28`, `50k/10k/10k`, `100` epochs):
+
+- **Batch E1 (`--run-name canon28_nonid_e1_s42`):** `ideal_rram_reference`, `finite_states_16`, `d2d_variability_si_0_35`, `si_16states_plus_d2d` (stop for review after E1).
+- **Batch E2 (`--run-name canon28_nonid_e2_s42`):** `c2c_variability_exploratory`, `read_noise_exploratory`, `conductance_drift_exploratory` *(explicitly classified as an exploratory global-clock stress test, not a physically validated per-cell retention model)*, `stuck_at_hrs_only_2pct`, `stuck_at_lrs_only_2pct`, `stuck_at_faults_exploratory` (stop for review after E2).
+- **Batch E3 (`--run-name canon28_nonid_e3_s42`):** `combined_nonidealities_exploratory`.
+- **Repeated Read-Noise Evaluation Protocol (Part 5):** For read-noise scenarios (`read_noise_exploratory`, `combined_nonidealities_exploratory`), `evaluate_rram_model()` consumes `updater.nonideality_engine._read_gen` transiently without mutating stored `g_pos`/`g_neg`. Therefore, repeated test evaluations on the saved `best.pt` checkpoint across `≥ 5` independent fixed seeds (`_read_gen.manual_seed(read_seed)`) can be run post-hoc via a read-only script without retraining or modifying evaluation code.
