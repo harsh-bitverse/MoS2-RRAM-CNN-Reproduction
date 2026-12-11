@@ -142,6 +142,13 @@ See [`experiments/flake_size/README.md`](experiments/flake_size/README.md) and [
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
+## Final Research Synthesis Reports (Phases C–F)
+
+- [`reports/FINAL_RESEARCH_REPORT.md`](reports/FINAL_RESEARCH_REPORT.md) — Complete 20-section scientific synthesis of Phase C (`N=3` FP32 baselines), Phase D (RRAM-constrained training), Phase E (11 nonideality scenarios), and Module 8 (`0.48 / 1.20 / 2.40 µm` flake-size analysis).
+- [`reports/FINAL_EXECUTIVE_SUMMARY.md`](reports/FINAL_EXECUTIVE_SUMMARY.md) — Concise research summary, headline accuracies, and next priorities.
+- [`reports/FINAL_RESULTS_COMPARISON.md`](reports/FINAL_RESULTS_COMPARISON.md) — Consolidated tables across all 21 canonical runs, post-training rail saturation metrics, and synthesis figure index.
+- [`reports/FINAL_REPRODUCIBILITY_AUDIT.md`](reports/FINAL_REPRODUCIBILITY_AUDIT.md) — Line-level source provenance matrix, implementation verification, and reproduction gaps.
+
 ## Repository Structure
 
 - [configs/](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/configs/README.md) — Experiment and base configuration files (`base.yaml`).
@@ -151,6 +158,7 @@ See [`experiments/flake_size/README.md`](experiments/flake_size/README.md) and [
 - `experiments/` — Experiment runners and per-study directories (`baseline`, `rram`, `nonidealities`, `flake_size`).
 - `results/` — Generated figures (`plots/`) and summary tables (`tables/`).
 - `checkpoints/` — Saved model checkpoints.
-- `docs/` — Additional project documentation and notes.
-- `tests/` — Unit and smoke tests.
+- `docs/` — Additional project documentation and notes (`PHASE_B_PREFLIGHT.md`).
+- `reports/` — Phase C–E milestone reports and Final Phase F deliverables (`FINAL_RESEARCH_REPORT.md`, `FINAL_EXECUTIVE_SUMMARY.md`, `FINAL_RESULTS_COMPARISON.md`, `FINAL_REPRODUCIBILITY_AUDIT.md`).
+- `tests/` — Unit and smoke tests (`78` tests).
 - [REPRODUCTION_SPEC.md](file:///c:/Users/DELL%207780/Desktop/Workspace/Research/IISc/MoS2-RRAM-CNN-Reproduction/REPRODUCTION_SPEC.md) — Structured specification tracking paper details and reproduction parameters.
